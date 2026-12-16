@@ -237,6 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。</div></div>
     </div>
   </div>
+  <div class="f" id="rowSplit" hidden><button class="btn small" id="itemSplit" type="button">1枚に服が複数写ってる？ 自動で分ける</button><div class="bghint" id="splitMsg"></div></div>
   <label class="f"><span>写真の背景</span><select id="fBg"></select><div class="bghint" id="bgHint"></div></label>
   <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
   <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
@@ -609,6 +610,8 @@ async function loadCutout(){
   _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all",enableCpuMemArena:false,enableMemPattern:false});
   return _sess;
 }
+let _mq=Promise.resolve();
+const serial=fn=>{const p=_mq.then(fn,fn);_mq=p.catch(()=>{});return p};
 async function cutoutPhoto(src){
   const sess=await loadCutout();
   const im=await loadImg(src),W=im.width,H=im.height,S=512;
@@ -637,17 +640,79 @@ async function cutoutPhoto(src){
   const oc=document.createElement("canvas");oc.width=x1-x0+1;oc.height=y1-y0+1;oc.getContext("2d").drawImage(fc,x0,y0,oc.width,oc.height,0,0,oc.width,oc.height);
   return{photo:oc.toDataURL("image/png"),cut:true,iw:oc.width,ih:oc.height};
 }
+/* split one photo with several garments into separate cutouts (uses the same model).
+   Finds garments, paints them white, and looks again so that small or pale ones are not missed. */
+function dilateMask(src,S,R){const tmp=new Uint8Array(S*S),dst=new Uint8Array(S*S);
+  for(let y=0;y<S;y++){let run=0;for(let x=0;x<S;x++){if(src[y*S+x])run=R+1;else if(run>0)run--;tmp[y*S+x]=run>0?1:0}
+    run=0;for(let x=S-1;x>=0;x--){if(src[y*S+x])run=R+1;else if(run>0)run--;if(run>0)tmp[y*S+x]=1}}
+  for(let x=0;x<S;x++){let run=0;for(let y=0;y<S;y++){if(tmp[y*S+x])run=R+1;else if(run>0)run--;dst[y*S+x]=run>0?1:0}
+    run=0;for(let y=S-1;y>=0;y--){if(tmp[y*S+x])run=R+1;else if(run>0)run--;if(run>0)dst[y*S+x]=1}}
+  return dst}
+async function splitPhoto(src){
+  const sess=await loadCutout();
+  const im=await loadImg(src),W=im.width,H=im.height,S=512,n=S*S,R=4;
+  const oc0=document.createElement("canvas");oc0.width=W;oc0.height=H;const og=oc0.getContext("2d");og.drawImage(im,0,0,W,H);
+  const base=og.getImageData(0,0,W,H);
+  const cur=document.createElement("canvas");cur.width=W;cur.height=H;const cg=cur.getContext("2d");cg.drawImage(im,0,0,W,H);
+  const res=[],seen=[];
+  for(let pass=0;pass<3;pass++){
+    const c=document.createElement("canvas");c.width=S;c.height=S;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,S,S);g.drawImage(cur,0,0,S,S);
+    const px=g.getImageData(0,0,S,S).data,inp=new Float32Array(3*n);let mx=1e-6;
+    for(let k=0;k<n*4;k+=4)mx=Math.max(mx,px[k],px[k+1],px[k+2]);
+    const mean=[.485,.456,.406];
+    for(let k=0;k<n;k++)for(let j=0;j<3;j++)inp[j*n+k]=px[k*4+j]/mx-mean[j];
+    const out=await sess.run({[sess.inputNames[0]]:new ort.Tensor("float32",inp,[1,3,S,S])});
+    const o=out[sess.outputNames[0]].data;let lo=1e9,hi=-1e9;for(let k=0;k<n;k++){if(o[k]<lo)lo=o[k];if(o[k]>hi)hi=o[k]}
+    const bin=new Uint8Array(n);for(let k=0;k<n;k++)bin[k]=((o[k]-lo)/(hi-lo+1e-9))>.5?1:0;
+    const dil=dilateMask(bin,S,R);
+    const lab=new Int32Array(n),comps=[];let id=0;
+    for(let s=0;s<n;s++){if(!dil[s]||lab[s])continue;id++;const stack=[s];lab[s]=id;let x0=S,y0=S,x1=0,y1=0,solid=0;
+      while(stack.length){const p=stack.pop(),x=p%S,y=(p/S)|0;if(bin[p])solid++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        if(x>0&&dil[p-1]&&!lab[p-1]){lab[p-1]=id;stack.push(p-1)}if(x<S-1&&dil[p+1]&&!lab[p+1]){lab[p+1]=id;stack.push(p+1)}
+        if(y>0&&dil[p-S]&&!lab[p-S]){lab[p-S]=id;stack.push(p-S)}if(y<S-1&&dil[p+S]&&!lab[p+S]){lab[p+S]=id;stack.push(p+S)}}
+      comps.push({id,solid,x0,y0,x1,y1})}
+    const found=comps.filter(q=>q.solid>=n*.004&&!seen.some(s=>{const cx=(q.x0+q.x1)/2,cy=(q.y0+q.y1)/2;return cx>s.x0-8&&cx<s.x1+8&&cy>s.y0-8&&cy<s.y1+8}));
+    if(!found.length)break;
+    found.forEach(q=>seen.push(q));
+    const mc=document.createElement("canvas");mc.width=S;mc.height=S;const mg=mc.getContext("2d"),md=mg.createImageData(S,S);
+    for(let k=0;k<n;k++){const v=Math.round((o[k]-lo)/(hi-lo+1e-9)*255);md.data[k*4]=v;md.data[k*4+1]=v;md.data[k*4+2]=v;md.data[k*4+3]=255}
+    mg.putImageData(md,0,0);
+    const fc=document.createElement("canvas");fc.width=W;fc.height=H;const fg=fc.getContext("2d");
+    fg.imageSmoothingQuality="high";fg.drawImage(mc,0,0,W,H);const mk=fg.getImageData(0,0,W,H).data;
+    for(const cp of found){
+      const bx0=Math.max(0,Math.floor((cp.x0-R)*W/S)),by0=Math.max(0,Math.floor((cp.y0-R)*H/S)),bx1=Math.min(W-1,Math.ceil((cp.x1+R)*W/S)),by1=Math.min(H-1,Math.ceil((cp.y1+R)*H/S));
+      const bw=bx1-bx0+1,bh=by1-by0+1,d=new ImageData(bw,bh);let ax0=bw,ay0=bh,ax1=0,ay1=0;
+      for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const X=bx0+x,Y=by0+y,k=Y*W+X,sx=Math.min(S-1,(X*S/W)|0),sy=Math.min(S-1,(Y*S/H)|0);
+        const q=(y*bw+x)*4,own=lab[sy*S+sx]===cp.id;const m=mk[k*4]/255,a=own?Math.max(0,Math.min(1,(m-.3)/.3)):0;
+        d.data[q]=base.data[k*4];d.data[q+1]=base.data[k*4+1];d.data[q+2]=base.data[k*4+2];d.data[q+3]=Math.round(a*255);
+        if(a>.08){if(x<ax0)ax0=x;if(x>ax1)ax1=x;if(y<ay0)ay0=y;if(y>ay1)ay1=y}}
+      if(ax1<=ax0||ay1<=ay0)continue;
+      const tc=document.createElement("canvas");tc.width=bw;tc.height=bh;tc.getContext("2d").putImageData(d,0,0);
+      const oc=document.createElement("canvas");oc.width=ax1-ax0+1;oc.height=ay1-ay0+1;oc.getContext("2d").drawImage(tc,ax0,ay0,oc.width,oc.height,0,0,oc.width,oc.height);
+      res.push({photo:oc.toDataURL("image/png"),cut:true,iw:oc.width,ih:oc.height,cx:(cp.x0+cp.x1)/2/S,cy:(cp.y0+cp.y1)/2/S,sh:(cp.y1-cp.y0)/S,pass});
+    }
+    /* paint what was found white, then look again */
+    const pc=document.createElement("canvas");pc.width=S;pc.height=S;const pg2=pc.getContext("2d"),pd=pg2.createImageData(S,S);
+    const ownMask=new Uint8Array(n);for(let k=0;k<n;k++)ownMask[k]=(dil[k]&&found.some(q=>q.id===lab[k]))?1:0;
+    const wide=dilateMask(ownMask,S,10);
+    for(let k=0;k<n;k++){const on=wide[k];pd.data[k*4]=255;pd.data[k*4+1]=255;pd.data[k*4+2]=255;pd.data[k*4+3]=on?255:0}
+    pg2.putImageData(pd,0,0);cg.drawImage(pc,0,0,W,H);
+  }
+  /* reading order: rows from top to bottom, then left to right */
+  res.sort((a,b)=>Math.abs(a.cy-b.cy)>Math.min(a.sh,b.sh)*.4?a.cy-b.cy:a.cx-b.cx);
+  return res;
+}
 let cutWarned=false;
 async function processPhoto(raw,mode){
   if(mode==="cut"){
-    try{return await cutoutPhoto(raw)}
+    try{return await serial(()=>cutoutPhoto(raw))}
     catch(e){if(!cutWarned){cutWarned=true;toast("自動で切り抜けなかったので、背景を白くしました。")}mode="38"}
   }
   return{photo:await whiten(raw,+mode),cut:false,iw:0,ih:0};
 }
 function setPrev(src){$("prev").innerHTML=src?`<img src="${src}" alt="">`:"写真なし"}
 function openItem(id,cat){
-  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;fillSelect($("fBg"),BGS);showBgHint();const i=id?byId(id):null;
+  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;pendingBig=null;$("rowSplit").hidden=true;$("splitMsg").textContent="";fillSelect($("fBg"),BGS);showBgHint();const i=id?byId(id):null;
   $("itemTitle").textContent=i?"服を編集":"服を登録";
   fillSelect($("fCat"),ORDER.map(k=>[k,CATS[k]]));
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
@@ -667,7 +732,16 @@ async function applyBg(){
   const r=await processPhoto(pendingRaw,$("fBg").value);if(my!==applyBg.n)return;pendingPhoto=r.photo;pendingMeta={cut:r.cut,iw:r.iw,ih:r.ih};setPrev(pendingPhoto);
 }
 applyBg.n=0;let pendingMeta=null;
-$("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
+let pendingBig=null;
+$("itemSplit").onclick=async()=>{
+  if(!pendingBig)return;$("itemSplit").disabled=true;
+  try{const rows=await autoSplit(pendingBig,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
+    if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
+    BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
+  }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「手動で切り分ける」を使ってね。"}
+  $("itemSplit").disabled=false;
+};
+$("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
 const BGHINT={cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、そのまま使います。"};
 function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
 $("fBg").onchange=()=>{showBgHint();applyBg()};
@@ -788,6 +862,13 @@ $("cropOk").onclick=async()=>{
   BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
 
+/* ---------- auto split ---------- */
+function rowsFromSplit(items,cat){return items.map(r=>({big:r.photo,raw:r.photo,mode:"cut",pending:false,photo:r.photo,cut:true,iw:r.iw,ih:r.ih,name:"",brand:"",cat:cat,warm:"",sub:UMB[0],pc:false,rain:false}))}
+async function autoSplit(src,cat,setMsg){
+  setMsg("写真の中の服を探しています…（数秒〜数十秒かかります）");cutStatus=setMsg;
+  const items=await serial(()=>splitPhoto(src));
+  return rowsFromSplit(items,cat);
+}
 /* ---------- bulk register ---------- */
 let procRunning=false;
 let autoSave=false,tick=null,tStart=0;
@@ -828,7 +909,7 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div class="opts"><label>写真の背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bsplit" type="button">1枚に複数ある？切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
+      '<div class="opts"><label>写真の背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">手動で切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
       '<button class="btn small danger bx" type="button">削除</button>';
     const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
@@ -840,6 +921,13 @@ function renderBulk(){
     r.querySelector(".br").onchange=e=>b.rain=e.target.checked;
     r.querySelector(".bg").onchange=e=>{b.mode=e.target.value;b.pending=true;r.classList.add("busy");procAll()};
     r.querySelector(".bsplit").onclick=()=>openCrop(idx);
+    r.querySelector(".bauto").onclick=async()=>{
+      r.classList.add("busy");$("bulkStatus").textContent="写真の中の服を探しています…";
+      try{const rows=await autoSplit(b.big,b.cat,m=>{$("bulkStatus").textContent=m});
+        if(rows.length<2){toast("服が1着しか見つかりませんでした");r.classList.remove("busy");$("bulkStatus").textContent="";return}
+        const keep=BULK.indexOf(b);rows.forEach(x=>{x.mode="cut"});BULK.splice(keep,1,...rows);renderBulk();toast(rows.length+"着に分けました");
+      }catch(err){toast("うまく分けられませんでした。手動で切り分けてね");r.classList.remove("busy")}
+      $("bulkStatus").textContent=""};
     r.querySelector(".bx").onclick=()=>{BULK.splice(idx,1);if(!BULK.length){$("dlgBulk").close();return}renderBulk()};
     b.el=r;if(b.pending)r.classList.add("busy");vis();box.appendChild(r);
   });
