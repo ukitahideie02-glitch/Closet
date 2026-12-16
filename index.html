@@ -237,7 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。</div></div>
     </div>
   </div>
-  <div class="f" id="rowSplit" hidden><button class="btn small" id="itemSplit" type="button">1枚に服が複数写ってる？ 自動で分ける</button><div class="bghint" id="splitMsg"></div></div>
+  <div class="f" id="rowSplit" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="itemCrop" type="button">範囲を選んで切り抜く</button><button class="btn small" id="itemSplit" type="button">複数写ってる写真を自動で分ける</button></div><div class="bghint" id="splitMsg"></div></div>
   <label class="f"><span>写真の背景</span><select id="fBg"></select><div class="bghint" id="bgHint"></div></label>
   <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
   <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
@@ -279,14 +279,14 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 
 <!-- 切り分け -->
 <dialog id="dlgCrop" style="width:min(640px,96vw)">
-  <h3>1枚の写真から切り分ける</h3>
-  <div class="note">服ごとに、指（マウス）でなぞって四角く囲んでね。囲んだ数だけ、別々の服になります。</div>
+  <h3>範囲を選んで切り抜く</h3>
+  <div class="note">切り抜きたい服を、指（マウス）でなぞって四角く囲んでね。囲んだ範囲の中から、服だけを切り抜きます。服が何着かあるときは、1着ずつ囲むと、別々の服になります。</div>
   <canvas id="cropCv"></canvas>
   <div class="note" id="cropList"></div>
   <div class="row">
     <button class="btn" id="cropCancel" type="button">キャンセル</button>
     <button class="btn" id="cropUndo" type="button">最後の囲みを消す</button>
-    <button class="btn primary" id="cropOk" type="button">切り分けて追加</button>
+    <button class="btn primary" id="cropOk" type="button">囲んだ範囲を切り抜く</button>
   </div>
 </dialog>
 
@@ -733,12 +733,17 @@ async function applyBg(){
 }
 applyBg.n=0;let pendingMeta=null;
 let pendingBig=null;
+$("itemCrop").onclick=()=>{
+  if(!pendingBig)return;
+  BULK=[{big:pendingBig,raw:pendingRaw,mode:"cut",pending:false,temp:true,photo:pendingRaw,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:"",sub:UMB[0],pc:false,rain:false}];
+  $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
+};
 $("itemSplit").onclick=async()=>{
   if(!pendingBig)return;$("itemSplit").disabled=true;
   try{const rows=await autoSplit(pendingBig,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
-  }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「手動で切り分ける」を使ってね。"}
+  }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね。"}
   $("itemSplit").disabled=false;
 };
 $("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
@@ -848,7 +853,7 @@ function drawCrop(){
   cv.onpointermove=ev=>{if(!cropTmp)return;const p=pos(ev);cropTmp.x=Math.min(p.x,cropTmp.sx);cropTmp.y=Math.min(p.y,cropTmp.sy);cropTmp.w=Math.abs(p.x-cropTmp.sx);cropTmp.h=Math.abs(p.y-cropTmp.sy);drawCrop()};
   cv.onpointerup=()=>{if(!cropTmp)return;if(cropTmp.w>cv.width*.05&&cropTmp.h>cv.height*.05)cropRects.push({x:cropTmp.x,y:cropTmp.y,w:cropTmp.w,h:cropTmp.h});cropTmp=null;drawCrop()};
 })();
-$("cropCancel").onclick=()=>$("dlgCrop").close();
+$("cropCancel").onclick=()=>{$("dlgCrop").close();if(BULK[cropIdx]&&BULK[cropIdx].temp){BULK=[];$("dlgBulk").close()}};
 $("cropUndo").onclick=()=>{cropRects.pop();drawCrop()};
 $("cropOk").onclick=async()=>{
   if(!cropRects.length){toast("先に、服を四角く囲んでね");return}
@@ -926,7 +931,7 @@ function renderBulk(){
       try{const rows=await autoSplit(b.big,b.cat,m=>{$("bulkStatus").textContent=m});
         if(rows.length<2){toast("服が1着しか見つかりませんでした");r.classList.remove("busy");$("bulkStatus").textContent="";return}
         const keep=BULK.indexOf(b);rows.forEach(x=>{x.mode="cut"});BULK.splice(keep,1,...rows);renderBulk();toast(rows.length+"着に分けました");
-      }catch(err){toast("うまく分けられませんでした。手動で切り分けてね");r.classList.remove("busy")}
+      }catch(err){toast("うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね");r.classList.remove("busy")}
       $("bulkStatus").textContent=""};
     r.querySelector(".bx").onclick=()=>{BULK.splice(idx,1);if(!BULK.length){$("dlgBulk").close();return}renderBulk()};
     b.el=r;if(b.pending)r.classList.add("busy");vis();box.appendChild(r);
