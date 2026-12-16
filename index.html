@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コーデボード｜天気と予定から服を組むクローゼット</title>
+<meta name="description" content="手持ちの服を登録すると、天気と予定に合わせてコーデを組んでくれる無料のWebアプリ。写真はあなたの端末の中にだけ保存されます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f3ed; --paper:#fffdf9; --ink:#3b342d; --mute:#8a7f72; --line:#e6dece;
+  --accent:#8a7254; --accent-soft:#f0e7d8; --warn:#a8553f; --warn-soft:#f6e6df; --ok:#5f7a5c;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+input[type=checkbox]{accent-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.app{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+.head{border-bottom:1px solid var(--line);padding-bottom:12px}
+.head h1{font-family:var(--f-disp);font-weight:600;font-size:28px;margin:0;letter-spacing:.12em}
+.head p{margin:0;color:var(--mute);font-size:13px}
+.main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+
+.stagewrap{display:grid;gap:10px;justify-items:center;min-width:0}
+.stage{position:relative;height:min(78vh,760px);max-width:100%;aspect-ratio:600/740;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#fcfaf6 0%,#f0e8dc 100%);box-shadow:0 12px 30px -22px rgba(90,70,40,.5);border:1px solid var(--line)}
+@media (max-width:760px){.stage{height:auto;width:100%}}
+.pc{position:absolute;background:#fff;border-radius:10px;box-shadow:0 10px 22px -14px rgba(90,70,40,.4),0 0 0 1px rgba(120,100,70,.09);display:flex;align-items:center;justify-content:center;padding:6%;overflow:hidden;pointer-events:none}
+.pc img{max-width:100%;max-height:100%;min-height:0;object-fit:contain;border-radius:6px}
+.pc .nophoto{font-size:12px;color:var(--mute);text-align:center}
+.cut{position:absolute;filter:drop-shadow(0 6px 8px rgba(80,60,30,.28));pointer-events:none}
+.pill{position:absolute;left:8px;top:8px;z-index:2;background:rgba(255,255,255,.88);color:#4a4a50;border-radius:10px;padding:1px 9px;font-size:11px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.slot{position:absolute;border:1px dashed #d8cdbb;border-radius:10px;display:grid;place-items:center;color:#b8ab98;font-size:12px;letter-spacing:.1em;pointer-events:none}
+.empty-closet{position:absolute;inset:0;z-index:20;display:grid;place-content:center;gap:12px;text-align:center;background:rgba(252,250,246,.93);padding:24px}
+.empty-closet b{font-family:var(--f-disp);font-size:20px}
+.empty-closet span{color:var(--mute);font-size:13px}
+
+.stagebar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:500;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.primary:hover{background:#2a251f}
+.btn.small{padding:4px 12px;font-size:12px}
+.btn.danger{color:var(--warn);border-color:#e5b8ab}
+.btn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.note{font-size:12px;color:var(--mute)}
+
+.closet{display:grid;gap:16px;min-width:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tab{flex:0 0 auto;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.tab small{opacity:.7;margin-left:4px;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.card{position:relative;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 8px 10px;cursor:pointer;text-align:left;display:grid;gap:6px;align-content:start}
+.card:hover{border-color:var(--accent)}
+.card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;background:var(--accent-soft)}
+.card .ph{aspect-ratio:1;display:grid;place-items:center;background:#fff;border-radius:8px;overflow:hidden}
+.card .ph img{width:100%;height:100%;object-fit:contain}
+.card .nm{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.card .flag{position:absolute;top:6px;left:6px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}
+.card .flag.rest{background:#9a8c78}
+.card .ed{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:12px;padding:0;line-height:1}
+.card.add{border-style:dashed;place-items:center;align-content:center;min-height:130px;color:var(--mute);font-size:13px;text-align:center}
+
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:10px}
+.panel h2{margin:0;font-size:14px;letter-spacing:.06em;color:var(--mute);font-weight:700}
+.worn{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border-radius:999px;padding:3px 6px 3px 12px;font-size:13px}
+.chip button{border:0;background:rgba(138,114,84,.18);border-radius:50%;width:20px;height:20px;line-height:18px;padding:0;cursor:pointer;font-size:13px}
+.empty{color:var(--mute);font-size:13px}
+.checks{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.checks li{padding:8px 12px;border-radius:8px;font-size:14px;border-left:3px solid transparent}
+.checks .ng{border-left-color:var(--warn)}.checks .ok{border-left-color:var(--ok)}.checks .memo{border-left-color:#cdbd9f}
+.checks .ng{background:var(--warn-soft);color:var(--warn)}
+.checks .ok{background:#eef2e9;color:var(--ok)}
+.checks .memo{background:#f4efe6;color:var(--ink)}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px}
+.rules li{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+
+.wx{width:100%;max-width:472px}
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.days .empty{grid-column:1/-1}
+.day{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:#fff}
+.day b{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.day .w{font-size:14px;font-weight:700}
+.day .t{font-size:12px;color:var(--mute)}
+.hint{font-size:13px;background:#eff1f6;border-radius:10px;padding:8px 12px;display:grid;gap:2px}
+.carry{font-size:13px}.carry b{color:var(--mute);font-weight:700;margin-right:6px}
+.cls{font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+.cls b{color:var(--mute);font-size:12px;letter-spacing:.06em}
+
+details.how{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 16px}
+details.how summary{cursor:pointer;font-weight:700;font-size:14px}
+details.how ol{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--ink)}
+
+dialog{border:none;border-radius:16px;padding:18px;width:min(460px,92vw);max-height:90vh;overflow:auto;box-shadow:0 20px 60px -20px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(59,52,45,.45)}
+dialog h3{margin:0 0 10px;font-family:var(--f-disp);font-size:18px}
+.f{display:grid;gap:4px;margin-bottom:10px;font-size:13px}
+.f>span{color:var(--mute);font-weight:700;font-size:12px}
+.f input[type=text],.f input[type=number],.f select,.f textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;width:100%}
+.f.inline{display:flex;align-items:center;gap:8px}
+.f.inline>span{color:var(--ink);font-weight:500;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.prev{width:120px;height:120px;border:1px solid var(--line);border-radius:12px;background:#fff;display:grid;place-items:center;overflow:hidden;font-size:12px;color:var(--mute)}
+.prev img{width:100%;height:100%;object-fit:contain}
+.tt-list{display:grid;gap:4px;margin:0 0 8px;padding:0;list-style:none;font-size:13px}
+.tt-list li{display:flex;justify-content:space-between;align-items:center;background:#f4efe6;border-radius:8px;padding:4px 10px}
+.ttadd{display:grid;grid-template-columns:70px 64px 1fr auto;gap:6px}
+.checkgrid{display:grid;gap:4px;max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#3b342d;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
+.guide{font-size:12px;line-height:1.8;background:#f4efe6;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:var(--ink)}
+.brow{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
+.brow .bth{width:84px;height:100px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
+.brow .bth{position:relative}
+.brow.busy .bth::after{content:"処理中…";position:absolute;inset:0;background:rgba(255,253,249,.8);display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.btn:disabled{opacity:.5;cursor:default}
+.brow .bth img{width:100%;height:100%;object-fit:contain}
+.brow .bf{display:grid;gap:6px;min-width:0}
+.brow input[type=text],.brow select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;width:100%;font-size:13px}
+.brow .two{display:grid;grid-template-columns:1fr 1.4fr;gap:6px}
+.brow .opts{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}
+.brow .opts label{display:flex;gap:4px;align-items:center}
+@media (max-width:520px){.brow .two{grid-template-columns:1fr}}
+#cropCv{width:100%;height:auto;display:block;border-radius:8px;margin:8px 0;touch-action:none;cursor:crosshair;background:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <h1>コーデボード</h1>
+    <p>手持ちの服を登録 → 天気と予定に合わせて、コーデを組む。</p>
+  </header>
+
+  <details class="how" id="how">
+    <summary>はじめかた（3ステップ）</summary>
+    <ol>
+      <li>「写真をまとめて追加」で、服の写真を一度に何枚か選ぶ。名前と種類、暖かさ（1〜5）を入れていくだけ。1点ずつ追加もできる。</li>
+      <li>「組み合わせルール」で、合わせたくない組み合わせを追加する（なくてもOK）。</li>
+      <li>「おまかせコーデ」を押すと、今日の天気・授業や予定に合わせて組んでくれる。着ると決めたら「今日これを着る」を押すと、そのトップスは5日間おまかせに出ない。</li>
+    </ol>
+  </details>
+
+  <div class="main">
+    <section aria-label="コーデボード" class="stagewrap">
+      <div class="stage" id="stage"></div>
+      <div class="stagebar">
+        <button class="btn primary" id="rand" type="button">おまかせコーデ</button>
+        <button class="btn" id="clear" type="button">全部はずす</button>
+        <button class="btn" id="wear" type="button">今日これを着る</button>
+      </div>
+      <div class="note" id="wornmsg"></div>
+
+      <div class="panel wx" id="wx">
+        <h2>天気と予定</h2>
+        <div class="note" id="locname"></div>
+        <div class="days" id="days"><span class="empty">天気を読み込み中…</span></div>
+        <div class="hint" id="wxhint"></div>
+        <div class="stagebar" style="justify-content:flex-start">
+          <button class="btn small" id="playbtn" type="button" aria-pressed="false">今日は友達と遊ぶ</button>
+          <button class="btn small" id="wxreload" type="button">天気を更新</button>
+        </div>
+        <div class="cls" id="cls"></div>
+        <div class="carry" id="carry"></div>
+        <div class="stagebar" style="justify-content:flex-start">
+          <button class="btn small" id="openset" type="button">時間割・持ち物・場所の設定</button>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="クローゼット" class="closet">
+      <div class="stagebar" style="justify-content:flex-start">
+        <button class="btn small" id="bulkbtn" type="button">写真をまとめて追加</button>
+        <input type="file" id="bulkfile" accept="image/*" multiple hidden>
+      </div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="grid" id="grid"></div>
+
+      <div class="panel">
+        <h2>いま選んでいるもの</h2>
+        <div class="worn" id="worn"></div>
+        <div id="innerbar"></div>
+      </div>
+      <div class="panel">
+        <h2>組み合わせチェック</h2>
+        <ul class="checks" id="checks"></ul>
+      </div>
+      <div class="panel">
+        <h2>組み合わせルール</h2>
+        <ul class="rules" id="rules"></ul>
+        <div><button class="btn small" id="addrule" type="button">＋ ルールを追加</button></div>
+      </div>
+      <div class="panel">
+        <h2>データの保存</h2>
+        <div class="note">写真もデータも、この端末のブラウザの中だけに保存されます。機種変更やブラウザのデータ消去に備えて、ときどき書き出しておくと安心です。</div>
+        <div class="stagebar" style="justify-content:flex-start">
+          <button class="btn small" id="export" type="button">書き出す</button>
+          <button class="btn small" id="import" type="button">読み込む</button>
+          <input type="file" id="importfile" accept="application/json" hidden>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer>
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。
+  </footer>
+</div>
+
+<!-- 服の登録 -->
+<dialog id="dlgItem">
+  <h3 id="itemTitle">服を登録</h3>
+  <div class="f"><span>写真</span>
+    <div style="display:flex;gap:10px;align-items:center">
+      <div class="prev" id="prev">写真なし</div>
+      <div><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">背景がすっきりした写真だと、ボードがきれいに見えます。</div></div>
+    </div>
+  </div>
+  <label class="f"><span>写真の背景（新しく選んだ写真に使われます）</span><select id="fBg"></select></label>
+  <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
+  <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
+  <label class="f"><span>種類</span><select id="fCat"></select></label>
+  <label class="f" id="rowColor"><span>色（ルールで使います）</span><select id="fColor"></select></label>
+  <label class="f" id="rowWarm"><span>暖かさ</span><select id="fWarm"></select></label>
+  <label class="f" id="rowSub"><span>傘の種類</span><select id="fSub"></select></label>
+  <label class="f" id="rowInner"><span>下に着ることがあるトップス（任意）</span><select id="fInner"></select></label>
+  <label class="f inline" id="rowRain"><input type="checkbox" id="fRain"><span>雨の日は避けたい</span></label>
+  <label class="f inline" id="rowPc"><input type="checkbox" id="fPc"><span>PCが入る</span></label>
+  <label class="f inline" id="rowNeck"><input type="checkbox" id="fNeck"><span>これを着る日はネックレスを付けない</span></label>
+  <div class="row">
+    <button class="btn danger" id="itemDel" type="button">削除</button>
+    <button class="btn" id="itemCancel" type="button">キャンセル</button>
+    <button class="btn primary" id="itemSave" type="button">保存</button>
+  </div>
+</dialog>
+
+<!-- まとめて登録 -->
+<dialog id="dlgBulk" style="width:min(680px,94vw)">
+  <h3>写真をまとめて登録</h3>
+  <div class="guide"><b>暖かさの目安</b><br>
+    1：真夏の服（キャミなど）<br>
+    2：薄い長袖・しっかりした半袖<br>
+    3：薄め〜ふつうの長袖<br>
+    4：春秋はこれ1枚で、冬は重ね着で<br>
+    5：暖かい冬もの
+  </div>
+  <div class="note" id="bulkStatus" style="min-height:1.4em"></div>
+  <div id="bulkRows"></div>
+  <div class="row">
+    <button class="btn" id="bulkCancel" type="button">キャンセル</button>
+    <button class="btn primary" id="bulkSave" type="button">登録する</button>
+  </div>
+</dialog>
+
+<!-- 切り分け -->
+<dialog id="dlgCrop" style="width:min(640px,96vw)">
+  <h3>1枚の写真から切り分ける</h3>
+  <div class="note">服ごとに、指（マウス）でなぞって四角く囲んでね。囲んだ数だけ、別々の服になります。</div>
+  <canvas id="cropCv"></canvas>
+  <div class="note" id="cropList"></div>
+  <div class="row">
+    <button class="btn" id="cropCancel" type="button">キャンセル</button>
+    <button class="btn" id="cropUndo" type="button">最後の囲みを消す</button>
+    <button class="btn primary" id="cropOk" type="button">切り分けて追加</button>
+  </div>
+</dialog>
+
+<!-- ルール -->
+<dialog id="dlgRule">
+  <h3>ルールを追加</h3>
+  <label class="f"><span>ルールの種類</span>
+    <select id="rType">
+      <option value="ng">この2つは合わせない</option>
+      <option value="only">このアイテムに合わせるのは、選んだものだけ</option>
+      <option value="color">このアイテムに合わせない色がある</option>
+    </select>
+  </label>
+  <label class="f"><span>アイテム</span><select id="rA"></select></label>
+  <label class="f" id="rowB"><span>合わせないアイテム</span><select id="rB"></select></label>
+  <div id="rowOnly" hidden>
+    <label class="f"><span>どの種類について？</span><select id="rOCat"></select></label>
+    <div class="f"><span>合わせてよいもの</span><div class="checkgrid" id="rOIds"></div></div>
+  </div>
+  <div id="rowColorRule" hidden>
+    <label class="f"><span>どの種類について？</span><select id="rCCat"></select></label>
+    <label class="f"><span>合わせない色</span><select id="rCCol"></select></label>
+  </div>
+  <div class="row">
+    <button class="btn" id="ruleCancel" type="button">キャンセル</button>
+    <button class="btn primary" id="ruleSave" type="button">追加</button>
+  </div>
+</dialog>
+
+<!-- 設定 -->
+<dialog id="dlgSet">
+  <h3>設定</h3>
+  <div class="f"><span>時間割（授業がある日はPCを持っていく設定にできます）</span>
+    <ul class="tt-list" id="ttlist"></ul>
+    <div class="ttadd">
+      <select id="ttDay"></select>
+      <input type="number" id="ttPer" min="1" max="7" placeholder="限" value="1">
+      <input type="text" id="ttName" placeholder="授業名">
+      <button class="btn small" id="ttAdd" type="button">追加</button>
+    </div>
+  </div>
+  <label class="f inline"><input type="checkbox" id="sPc"><span>授業がある日はPCを持っていく</span></label>
+  <label class="f"><span>授業がある日の持ち物（「、」区切り）</span><input type="text" id="sCls"></label>
+  <label class="f"><span>毎日の持ち物（1行に1つ）</span><textarea id="sDaily" rows="3"></textarea></label>
+  <div class="sec f"><span>天気の場所</span>
+    <div style="display:flex;gap:6px"><input type="text" id="cityQ" placeholder="都市名（例：大阪）"><button class="btn small" id="cityGo" type="button">検索</button><button class="btn small" id="cityHere" type="button">現在地</button></div>
+    <div id="cityRes" class="note"></div>
+  </div>
+  <div class="row"><button class="btn primary" id="setClose" type="button">閉じる</button></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const CATS={top:"トップス",bottom:"ボトムス",onepiece:"ワンピース",shoes:"靴",bag:"バッグ",necklace:"ネックレス",umbrella:"傘"};
+const ORDER=Object.keys(CATS);
+/* board layout, 600 x 740 */
+const BOX={top:[20,24,300,330],bottom:[340,290,240,250],onepiece:[90,24,300,400],shoes:[14,440,180,270],bag:[206,560,170,150],necklace:[394,580,190,130],umbrella:[470,24,114,230]};
+const INNERBOX=[204,372,118,130];
+const COLORS=["黒","白","ベージュ","グレー","ブラウン","ネイビー","ブルー","ピンク","赤","緑","黄","その他"];
+const UMB=["大きい傘","折り畳み傘","日傘"];
+const WARM=["1｜真夏の服（キャミなど）","2｜薄い長袖・しっかりした半袖","3｜薄め〜ふつうの長袖","4｜春秋はこれ1枚で、冬は重ね着で","5｜暖かい冬もの"];
+const DAYS=["日","月","火","水","木","金","土"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
+
+/* photos live in IndexedDB (they are too big for localStorage) */
+const idb={db:null,ok:false,
+  open(){return new Promise(res=>{try{const r=indexedDB.open("closet-public",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>{this.db=r.result;this.ok=true;res()};r.onerror=()=>res()}catch(e){res()}})},
+  get(k){return new Promise(res=>{if(!this.ok)return res(null);try{const q=this.db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})},
+  set(k,v){return new Promise(res=>{if(!this.ok)return res(false);try{const t=this.db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)}catch(e){res(false)}})}
+};
+
+let ITEMS=[],RULES=ls.get("cp-rules",[]),TT=ls.get("cp-tt",[]),WORN=ls.get("cp-worn",[]);
+let SET=Object.assign({daily:"財布\nスマホの充電器",cls:"筆箱",pcOnClass:true},ls.get("cp-set",{}));
+let LOC=ls.get("cp-loc",{name:"東京",lat:35.68,lon:139.76});
+let WX=null,playOn=false,curTab="top",editing=null,pendingPhoto=null,pendingRaw=null,composedOnce=false;
+const outfit={top:null,inner:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
+const byId=id=>ITEMS.find(i=>i.id===id);
+async function saveItems(){const ok=await idb.set("items",ITEMS);if(!ok)toast("この環境では写真を保存できません（プライベートモードかも）")}
+function saveMisc(){ls.set("cp-rules",RULES);ls.set("cp-tt",TT);ls.set("cp-set",SET);ls.set("cp-loc",LOC);ls.set("cp-worn",WORN.filter(w=>dayDiff(w.d)<=30))}
+
+/* ---------- selecting ---------- */
+function applyTo(o,id){
+  const i=byId(id),n={...o};if(!i)return n;
+  if(n[i.cat]===id){n[i.cat]=null;if(i.cat==="top")n.inner=null}
+  else{n[i.cat]=id;if(i.cat==="top"||i.cat==="bottom")n.onepiece=null;if(i.cat==="onepiece"){n.top=null;n.bottom=null;n.inner=null}}
+  if(i.cat==="top"){const t=byId(n.top);if(!t||t.innerId!==n.inner)n.inner=null}
+  return n;
+}
+function toggle(id){Object.assign(outfit,applyTo(outfit,id));render()}
+function toggleInner(){const t=byId(outfit.top);if(!t||!t.innerId||!byId(t.innerId))return;outfit.inner=outfit.inner===t.innerId?null:t.innerId;render()}
+const sel=o=>ORDER.flatMap(k=>k==="top"?[o.inner,o.top]:[o[k]]).filter(Boolean);
+
+/* ---------- rules ---------- */
+function check(o){
+  const ids=sel(o),its=ids.map(byId).filter(Boolean),out=[];
+  RULES.forEach(r=>{
+    const a=byId(r.a);if(!a||!ids.includes(a.id))return;
+    if(r.t==="ng"){const b=byId(r.b);if(b&&ids.includes(b.id))out.push({ids:[a.id,b.id],msg:a.name+"と"+b.name+"は合わせない"})}
+    else if(r.t==="only"){const ok=(r.ids||[]).map(i=>byId(i)).filter(Boolean).map(x=>x.name).join("・")||"（なし）";
+      its.filter(x=>x.cat===r.cat&&!(r.ids||[]).includes(x.id)).forEach(x=>out.push({ids:[a.id,x.id],msg:a.name+"に合わせる"+CATS[r.cat]+"は "+ok+" だけ"}))}
+    else if(r.t==="color"){its.filter(x=>x.cat===r.cat&&x.color===r.color).forEach(x=>out.push({ids:[a.id,x.id],msg:a.name+"に"+r.color+"の"+CATS[r.cat]+"は合わせない"}))}
+  });
+  return out;
+}
+function ruleText(r){
+  const a=byId(r.a),an=a?a.name:"（削除されたアイテム）";
+  if(r.t==="ng"){const b=byId(r.b);return an+" × "+(b?b.name:"（削除されたアイテム）")}
+  if(r.t==="only")return an+" に合わせる"+CATS[r.cat]+"は："+((r.ids||[]).map(i=>byId(i)).filter(Boolean).map(x=>x.name).join("・")||"（なし）")+" だけ";
+  return an+" に"+r.color+"の"+CATS[r.cat]+"は合わせない";
+}
+
+/* ---------- worn log (5 days) ---------- */
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const dayDiff=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5);
+const recent=id=>WORN.some(w=>{const n=dayDiff(w.d);return n>=0&&n<=5&&w.ids.includes(id)});
+function wearToday(){
+  const m=$("wornmsg"),td=today(),ids=[outfit.top,outfit.inner].filter(Boolean),had=WORN.find(w=>w.d===td);
+  if(had&&JSON.stringify(had.ids)===JSON.stringify(ids)){WORN=WORN.filter(w=>w!==had);saveMisc();m.textContent="記録を取り消しました";render();return}
+  if(!ids.length){m.textContent="先にトップスを選んでね";return}
+  WORN=WORN.filter(w=>w.d!==td);WORN.push({d:td,ids});saveMisc();
+  m.textContent="記録しました。このトップスは5日間おまかせに出ません（もう一度押すと取り消し）";render();
+}
+
+/* ---------- schedule ---------- */
+const todayClasses=()=>TT.filter(c=>+c.day===new Date().getDay()).sort((a,b)=>a.period-b.period);
+const needPC=()=>SET.pcOnClass&&todayClasses().length>0;
+
+/* ---------- compose ---------- */
+const pick=a=>a.length?a[Math.floor(Math.random()*a.length)]:null;
+function compose(){
+  if(!ITEMS.length)return false;
+  const of=c=>ITEMS.filter(i=>i.cat===c);
+  const d=WX,mx=d?d.temperature_2m_max[0]:null,pr=d?d.precipitation_probability_max[0]:0,code=d?d.weather_code[0]:0;
+  const rainy=pr>=30,pc=needPC();
+  const warmOk=i=>{if(!d||!i.warm)return true;const w=+i.warm;return mx<=12?w>=4:mx<=16?w>=3:mx<=21?w<=4:w<=3};
+  for(let t=0;t<1500;t++){
+    const relax=t>900,o={top:null,inner:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
+    const ops=of("onepiece").filter(i=>relax||warmOk(i));
+    if(ops.length&&Math.random()<.15&&(!d||mx>12)){o.onepiece=pick(ops).id}
+    else{
+      let tp=of("top").filter(i=>(relax||warmOk(i))&&!recent(i.id));
+      if(!tp.length)tp=of("top").filter(i=>relax||warmOk(i));
+      const a=pick(tp),b=pick(of("bottom"));o.top=a?a.id:null;o.bottom=b?b.id:null;
+    }
+    const sh=pick(of("shoes"));o.shoes=sh?sh.id:null;
+    let bags=of("bag");if(playOn&&!pc){const sm=bags.filter(b=>!b.pcOK);if(sm.length&&Math.random()<.6)bags=sm}
+    const bg=pick(bags);o.bag=bg?bg.id:null;
+    const body=o.top?byId(o.top):o.onepiece?byId(o.onepiece):null;
+    const nk=pick(of("necklace"));o.necklace=(body&&body.noNeck)||!nk?null:nk.id;
+    const t0=o.top?byId(o.top):null,inn=t0&&t0.innerId?byId(t0.innerId):null;
+    if(inn&&!recent(inn.id)&&Math.random()<.5)o.inner=inn.id;
+    if(!relax){
+      if(rainy&&[o.shoes,o.bag,o.bottom,o.onepiece].some(x=>x&&byId(x).rainNG))continue;
+      if(pc&&o.bag&&!byId(o.bag).pcOK)continue;
+    }
+    if(d){const um=of("umbrella"),k=n=>um.find(u=>u.sub===n);
+      let u=null;if(pr>=60)u=k("大きい傘")||k("折り畳み傘");else if(pr>=30)u=k("折り畳み傘")||k("大きい傘");else if(code<=2)u=k("日傘");
+      o.umbrella=u?u.id:null}
+    if(check(o).length===0){Object.assign(outfit,o);render();return true}
+  }
+  return false;
+}
+function random(){if(!ITEMS.length){openItem(null);return}if(!compose()){toast("ルールに合う組み合わせが見つかりませんでした。ルールか登録を見直してね。")}}
+
+/* ---------- render ---------- */
+function renderStage(){
+  const st=$("stage");let h="";
+  const box=(b)=>`left:${b[0]/6}%;top:${b[1]/7.4}%;width:${b[2]/6}%;height:${b[3]/7.4}%`;
+  const cutDraw=(i,b,z,al)=>{const r=i.iw/i.ih;let w=b[2],hh=w/r;if(hh>b[3]){hh=b[3];w=hh*r}
+    const x=b[0]+(b[2]-w)/2,y=al?b[1]+b[3]-hh:b[1]+(b[3]-hh)/2;
+    return `<img class="cut" src="${i.photo}" alt="${esc(i.name)}" style="left:${x/6}%;top:${y/7.4}%;width:${w/6}%;height:${hh/7.4}%;z-index:${z}">`+(i.brand?`<span class="pill" style="left:${Math.min(x+4,520)/6}%;top:${(y+4)/7.4}%;z-index:9">${esc(i.brand)}</span>`:"")};
+  const card=(i,b,z)=>i.cut?cutDraw(i,b,z,["shoes","bag","necklace"].includes(i.cat)):`<div class="pc" style="${box(b)};z-index:${z}">${i.brand?`<span class="pill">${esc(i.brand)}</span>`:""}${i.photo?`<img src="${i.photo}" alt="${esc(i.name)}">`:`<span class="nophoto">${esc(i.name)}</span>`}</div>`;
+  ORDER.forEach(k=>{
+    const id=outfit[k];
+    if(id&&byId(id)){h+=card(byId(id),BOX[k],k==="top"?2:3)}
+    else if(k!=="onepiece"&&!(outfit.onepiece&&(k==="top"||k==="bottom"))){h+=`<div class="slot" style="${box(BOX[k])}">${CATS[k]}</div>`}
+  });
+  if(outfit.inner&&byId(outfit.inner))h+=card(byId(outfit.inner),INNERBOX,4);
+  if(!ITEMS.length)h+=`<div class="empty-closet"><b>まず、手持ちの服を登録しよう</b><span>写真と名前だけでOK。暖かさや「雨に弱い」などは、あとから足せます。</span><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="firstbulk" type="button">写真をまとめて登録</button><button class="btn" id="firstadd" type="button">1点ずつ登録</button></div></div>`;
+  st.innerHTML=h;const fa=$("firstadd");if(fa)fa.onclick=()=>openItem(null);const fb=$("firstbulk");if(fb)fb.onclick=()=>$("bulkfile").click();
+}
+function renderTabs(){
+  const el=$("tabs");el.innerHTML="";
+  ORDER.forEach(k=>{const b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(k===curTab));
+    b.innerHTML=CATS[k]+"<small>"+ITEMS.filter(i=>i.cat===k).length+"</small>";b.onclick=()=>{curTab=k;render()};el.appendChild(b)});
+}
+function renderGrid(){
+  const el=$("grid");el.innerHTML="";
+  ITEMS.filter(i=>i.cat===curTab).forEach(i=>{
+    const c=document.createElement("div");c.className="card";c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-pressed",String(outfit[i.cat]===i.id));
+    const bad=outfit[i.cat]===i.id?[]:check(applyTo(outfit,i.id)).filter(v=>v.ids.includes(i.id));
+    c.innerHTML=`<span class="ph">${i.photo?`<img src="${i.photo}" alt="">`:""}</span><span class="nm">${esc(i.name)}</span>`+(bad.length?'<span class="flag">合わない</span>':(i.cat==="top"&&recent(i.id)?'<span class="flag rest">お休み中</span>':""));
+    const e=document.createElement("button");e.type="button";e.className="ed";e.textContent="✎";e.title="編集";e.setAttribute("aria-label",i.name+"を編集");e.onclick=ev=>{ev.stopPropagation();openItem(i.id)};c.appendChild(e);
+    c.onclick=()=>toggle(i.id);c.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle(i.id)}};
+    el.appendChild(c);
+  });
+  const a=document.createElement("div");a.className="card add";a.tabIndex=0;a.setAttribute("role","button");a.innerHTML="＋<br>"+CATS[curTab]+"を追加";
+  a.onclick=()=>openItem(null,curTab);a.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openItem(null,curTab)}};el.appendChild(a);
+}
+function renderWorn(){
+  const w=$("worn");w.innerHTML="";const ids=sel(outfit);
+  if(!ids.length)w.innerHTML='<span class="empty">まだ何も選んでいません。下のタブから選ぶか、「おまかせコーデ」を押してね。</span>';
+  ids.forEach(id=>{const i=byId(id);if(!i)return;const c=document.createElement("span");c.className="chip";c.textContent=(id===outfit.inner?"（中）":"")+i.name;
+    const x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label",i.name+"をはずす");x.onclick=()=>id===outfit.inner?toggleInner():toggle(id);c.appendChild(x);w.appendChild(c)});
+  const ib=$("innerbar");ib.innerHTML="";const t=byId(outfit.top),inn=t&&t.innerId?byId(t.innerId):null;
+  if(inn){const b=document.createElement("button");b.type="button";b.className="btn small";b.setAttribute("aria-pressed",String(outfit.inner===inn.id));b.textContent=(outfit.inner===inn.id?"● ":"")+"下に"+inn.name+"を着る";b.onclick=toggleInner;ib.appendChild(b)}
+}
+function renderChecks(){
+  const ul=$("checks");ul.innerHTML="";const add=(c,t)=>{const li=document.createElement("li");li.className=c;li.textContent=t;ul.appendChild(li)};
+  const bad=check(outfit);bad.forEach(v=>add("ng",v.msg));
+  const rainy=WX&&WX.precipitation_probability_max[0]>=30;
+  if(rainy)[["shoes","靴"],["bag","バッグ"],["bottom","ボトムス"],["onepiece","ワンピース"]].forEach(([k,n])=>{const i=byId(outfit[k]);if(i&&i.rainNG)add("memo","雨の予報です。"+n+"の「"+i.name+"」は雨に弱いかも。")});
+  const bg=byId(outfit.bag);if(bg&&needPC()&&!bg.pcOK)add("ng","今日は授業があるので、PCが入るバッグが安心です。");
+  if(!bad.length&&sel(outfit).length)add("ok","いまの組み合わせに、ルール違反はありません");
+  if(!sel(outfit).length)add("memo","アイテムを選ぶと、ここにルールのチェック結果が出ます。");
+}
+function renderRules(){
+  const ul=$("rules");ul.innerHTML="";
+  if(!RULES.length)ul.innerHTML='<li><span class="empty">ルールはまだありません。例：「このスカートに黒のブーツは合わせない」など。</span></li>';
+  RULES.forEach((r,idx)=>{const li=document.createElement("li");const s=document.createElement("span");s.textContent=ruleText(r);const b=document.createElement("button");b.type="button";b.className="btn small danger";b.textContent="削除";b.onclick=()=>{RULES.splice(idx,1);saveMisc();render()};li.appendChild(s);li.appendChild(b);ul.appendChild(li)});
+}
+const WN=c=>c===0?"晴れ":c<=2?"晴れ時々くもり":c===3?"くもり":c<=48?"霧":c<=67?"雨":c<=77?"雪":c<=82?"にわか雨":"雷雨";
+function outerOf(mx,mn){return(mx<=10||mn<=0)?"ダウンなど、厚手のアウター":mx<=14?"ウールのコートなど、しっかりしたアウター":mx<=18?"薄手のアウター":"なくてOK"}
+function renderWx(){
+  $("locname").textContent="場所："+LOC.name;
+  const days=$("days"),hint=$("wxhint");
+  if(WX){days.innerHTML="";const dl=["今日","明日","明後日"];
+    WX.time.forEach((t,k)=>{const wd=DAYS[new Date(t+"T00:00:00").getDay()];const e=document.createElement("div");e.className="day";
+      e.innerHTML="<b>"+dl[k]+"（"+wd+"）</b><span class=w>"+WN(WX.weather_code[k])+"</span><div class=t>"+Math.round(WX.temperature_2m_max[k])+"° / "+Math.round(WX.temperature_2m_min[k])+"°　雨"+WX.precipitation_probability_max[k]+"%</div>";days.appendChild(e)});
+    const mx=WX.temperature_2m_max[0],mn=WX.temperature_2m_min[0],pr=WX.precipitation_probability_max[0],c=WX.weather_code[0];
+    const um=pr>=60?"大きい傘":pr>=30?"折り畳み傘":c<=2?"日傘もあり":"なくてOK";
+    hint.innerHTML="<span>アウター："+outerOf(mx,mn)+"</span><span>傘："+um+"</span>";
+  }
+  const cs=todayClasses();
+  $("cls").innerHTML=TT.length?("<b>今日（"+DAYS[new Date().getDay()]+"）の授業</b><br>"+(cs.length?cs.map(c=>c.period+"限 "+esc(c.name)).join("<br>"):"授業なし")):"";
+  const need=SET.daily.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(cs.length)SET.cls.split(/[、,]/).map(s=>s.trim()).filter(Boolean).forEach(x=>need.push(x+"（授業の日）"));
+  if(needPC())need.push("PC");
+  $("carry").innerHTML="<b>持ち物</b>"+(need.length?need.map(esc).join("、"):"—");
+  $("playbtn").setAttribute("aria-pressed",String(playOn));
+}
+function render(){renderStage();renderTabs();renderGrid();renderWorn();renderChecks();renderRules();renderWx()}
+
+async function loadWx(){
+  $("days").innerHTML='<span class="empty">天気を読み込み中…</span>';
+  try{
+    const u="https://api.open-meteo.com/v1/forecast?latitude="+LOC.lat+"&longitude="+LOC.lon+"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3";
+    const r=await fetch(u);if(!r.ok)throw new Error("http");WX=(await r.json()).daily;
+  }catch(e){WX=null;$("days").innerHTML='<span class="empty">天気を取得できませんでした。ネットにつながっているか確認して、「天気を更新」を押してね。</span>';$("wxhint").innerHTML=""}
+  renderWx();renderChecks();
+  if(WX&&!composedOnce&&ITEMS.length>=3&&!sel(outfit).length){composedOnce=true;compose()}
+}
+
+/* ---------- item dialog ---------- */
+function fillSelect(sel,opts,withNone){sel.innerHTML=(withNone?'<option value="">なし</option>':"")+opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}
+function updateFields(){
+  const c=$("fCat").value;
+  $("rowColor").hidden=!["top","bottom","onepiece"].includes(c);
+  $("rowWarm").hidden=!["top","onepiece"].includes(c);
+  $("rowSub").hidden=c!=="umbrella";
+  $("rowInner").hidden=c!=="top";
+  $("rowRain").hidden=!["bottom","onepiece","shoes","bag"].includes(c);
+  $("rowPc").hidden=c!=="bag";
+  $("rowNeck").hidden=!["top","onepiece"].includes(c);
+}
+function readPhoto(file,M){M=M||560;return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.88))};im.onerror=()=>rej(new Error("img"));im.src=fr.result};fr.onerror=()=>rej(new Error("read"));fr.readAsDataURL(file)})}
+const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
+async function shrink(src,M){const im=await loadImg(src),s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.88)}
+/* background -> white: flood fill from the photo edge through pixels close to the edge colour */
+async function whiten(src,T){
+  if(!T)return src;
+  const im=await loadImg(src),w=im.width,h=im.height,c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d");g.drawImage(im,0,0);const d=g.getImageData(0,0,w,h),p=d.data;
+  const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
+  const sample=pts=>{const R=[],G=[],B=[];pts.forEach(k=>{R.push(p[k*4]);G.push(p[k*4+1]);B.push(p[k*4+2])});return[med(R),med(G),med(B)]};
+  const top=[],bot=[],lef=[],rig=[];
+  for(let x=0;x<w;x+=2)for(let y=0;y<3&&y<h;y++){top.push(y*w+x);bot.push((h-1-y)*w+x)}
+  for(let y=0;y<h;y+=2)for(let x=0;x<3&&x<w;x++){lef.push(y*w+x);rig.push(y*w+(w-1-x))}
+  const refs=[top,bot,lef,rig].map(sample);
+  const dist=i=>{let m=1e9;for(const r of refs){const a=p[i]-r[0],b=p[i+1]-r[1],e=p[i+2]-r[2],v=Math.sqrt(a*a+b*b+e*e);if(v<m)m=v}return m};
+  if(refs.every(r=>Math.min(r[0],r[1],r[2])>=232))return src;   /* already (almost) white: nothing to do */
+  /* light backgrounds look fine on the white card; only a gentle tolerance, so white garments are not eaten */
+  const lum=refs.reduce((s,r)=>s+(r[0]*.3+r[1]*.59+r[2]*.11),0)/4;if(lum>=215)T=Math.min(T,14);
+  const flood=Tm=>{
+    const bg=new Uint8Array(w*h),q=new Int32Array(w*h);let qh=0,qt=0;
+    const push=(x,y)=>{const k=y*w+x;if(bg[k])return;if(dist(k*4)<=Tm){bg[k]=1;q[qt++]=k}};
+    for(let x=0;x<w;x++){push(x,0);push(x,h-1)}for(let y=0;y<h;y++){push(0,y);push(w-1,y)}
+    while(qh<qt){const k=q[qh++],x=k%w,y=(k/w)|0;if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1)}
+    return{bg,n:qt/(w*h)};
+  };
+  /* raise the tolerance step by step and stop just before the fill leaks into the garment (a sudden jump in area) */
+  const steps=[.35,.5,.65,.8,1].map(f=>Math.round(T*f));let prev=flood(steps[0]),use=steps[0];
+  for(let s=1;s<steps.length;s++){const cur=flood(steps[s]);if(cur.n-prev.n>.05)break;prev=cur;use=steps[s]}
+  const bg=prev.bg;T=use;
+  const T2=T*1.6,soft=[];
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x;if(bg[k])continue;if(bg[k-1]||bg[k+1]||bg[k-w]||bg[k+w]){const dd=dist(k*4);if(dd<T2)soft.push([k,Math.min(1,(T2-dd)/(T2-T))*.85])}}
+  for(let k=0;k<w*h;k++)if(bg[k]){p[k*4]=p[k*4+1]=p[k*4+2]=255}
+  soft.forEach(([k,t])=>{for(let j=0;j<3;j++)p[k*4+j]+=(255-p[k*4+j])*t});
+  g.putImageData(d,0,0);return c.toDataURL("image/jpeg",.9);
+}
+const BGS=[["cut","切り抜き（きれい）"],["38","白くそろえる：ふつう"],["22","白くそろえる：弱"],["60","白くそろえる：強"],["0","そのまま"]];
+/* ---- in-browser cutout (ISNet via onnxruntime-web, files in ./cutout) ---- */
+let _ortP=null,_sess=null,cutStatus=()=>{};
+async function loadCutout(){
+  if(_sess)return _sess;
+  if(!_ortP)_ortP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="ort.wasm.min.js";s.onload=res;s.onerror=()=>rej(new Error("ort"));document.head.appendChild(s)});
+  await _ortP;
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("./",location.href).href;
+  cutStatus("切り抜きの準備中…（初回だけ、少し時間がかかります）");
+  let cache=null;try{cache=await caches.open("closet-model-v1")}catch(e){}
+  const bufs=[];
+  for(const p of ["model.part1","model.part2"]){
+    let r=cache?await cache.match(p):null;
+    if(!r){r=await fetch(p);if(!r.ok)throw new Error("model");if(cache){try{await cache.put(p,r.clone())}catch(e){}}}
+    bufs.push(new Uint8Array(await r.arrayBuffer()));
+  }
+  const all=new Uint8Array(bufs[0].length+bufs[1].length);all.set(bufs[0],0);all.set(bufs[1],bufs[0].length);
+  _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  return _sess;
+}
+async function cutoutPhoto(src){
+  const sess=await loadCutout();
+  const im=await loadImg(src),W=im.width,H=im.height,S=1024;
+  const c=document.createElement("canvas");c.width=S;c.height=S;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,S,S);g.drawImage(im,0,0,S,S);
+  const px=g.getImageData(0,0,S,S).data,n=S*S,inp=new Float32Array(3*n);let mx=1e-6;
+  for(let k=0;k<n*4;k+=4)mx=Math.max(mx,px[k],px[k+1],px[k+2]);
+  const mean=[.485,.456,.406];
+  for(let k=0;k<n;k++)for(let j=0;j<3;j++)inp[j*n+k]=px[k*4+j]/mx-mean[j];
+  const out=await sess.run({[sess.inputNames[0]]:new ort.Tensor("float32",inp,[1,3,S,S])});
+  const o=out[sess.outputNames[0]].data;let lo=1e9,hi=-1e9;for(let k=0;k<n;k++){if(o[k]<lo)lo=o[k];if(o[k]>hi)hi=o[k]}
+  const mc=document.createElement("canvas");mc.width=S;mc.height=S;const mg=mc.getContext("2d"),md=mg.createImageData(S,S);
+  for(let k=0;k<n;k++){const v=Math.round((o[k]-lo)/(hi-lo+1e-9)*255);md.data[k*4]=v;md.data[k*4+1]=v;md.data[k*4+2]=v;md.data[k*4+3]=255}
+  mg.putImageData(md,0,0);
+  const fc=document.createElement("canvas");fc.width=W;fc.height=H;const fg=fc.getContext("2d");
+  fg.imageSmoothingQuality="high";fg.drawImage(mc,0,0,W,H);const mk=fg.getImageData(0,0,W,H).data;
+  fg.clearRect(0,0,W,H);fg.drawImage(im,0,0,W,H);const d=fg.getImageData(0,0,W,H),p=d.data;
+  let x0=W,y0=H,x1=0,y1=0;
+  for(let k=0;k<W*H;k++){
+    const m=mk[k*4]/255,a=Math.max(0,Math.min(1,(m-.3)/.3));   /* firm up the soft mask so garments are not see-through */
+    p[k*4+3]=Math.round(a*255);
+    if(a>.08){const x=k%W,y=(k/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  }
+  if(x1<=x0||y1<=y0)throw new Error("empty");
+  fg.putImageData(d,0,0);
+  const pad=3;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);
+  const oc=document.createElement("canvas");oc.width=x1-x0+1;oc.height=y1-y0+1;oc.getContext("2d").drawImage(fc,x0,y0,oc.width,oc.height,0,0,oc.width,oc.height);
+  return{photo:oc.toDataURL("image/png"),cut:true,iw:oc.width,ih:oc.height};
+}
+let cutWarned=false;
+async function processPhoto(raw,mode){
+  if(mode==="cut"){
+    try{return await cutoutPhoto(raw)}
+    catch(e){if(!cutWarned){cutWarned=true;toast("切り抜きを使えませんでした。かわりに背景を白くそろえます。")}mode="38"}
+  }
+  return{photo:await whiten(raw,+mode),cut:false,iw:0,ih:0};
+}
+function setPrev(src){$("prev").innerHTML=src?`<img src="${src}" alt="">`:"写真なし"}
+function openItem(id,cat){
+  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;fillSelect($("fBg"),BGS);const i=id?byId(id):null;
+  $("itemTitle").textContent=i?"服を編集":"服を登録";
+  fillSelect($("fCat"),ORDER.map(k=>[k,CATS[k]]));
+  fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
+  fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);
+  fillSelect($("fSub"),UMB.map(u=>[u,u]));
+  fillSelect($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),true);
+  $("fCat").value=i?i.cat:(cat||curTab);
+  $("fName").value=i?i.name:"";$("fBrand").value=i&&i.brand||"";$("fColor").value=i&&i.color||"";$("fWarm").value=i&&i.warm?String(i.warm):"";
+  $("fSub").value=i&&i.sub||UMB[0];$("fInner").value=i&&i.innerId||"";
+  $("fRain").checked=!!(i&&i.rainNG);$("fPc").checked=!!(i&&i.pcOK);$("fNeck").checked=!!(i&&i.noNeck);
+  $("photo").value="";setPrev(i&&i.photo);$("itemDel").hidden=!i;
+  updateFields();$("dlgItem").showModal();
+}
+$("fCat").onchange=updateFields;
+async function applyBg(){
+  if(!pendingRaw)return;const my=++applyBg.n;$("prev").textContent="処理中…";cutStatus=m=>{$("prev").textContent=m.slice(0,10)+"…"};
+  const r=await processPhoto(pendingRaw,$("fBg").value);if(my!==applyBg.n)return;pendingPhoto=r.photo;pendingMeta={cut:r.cut,iw:r.iw,ih:r.ih};setPrev(pendingPhoto);
+}
+applyBg.n=0;let pendingMeta=null;
+$("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
+$("fBg").onchange=applyBg;
+$("itemCancel").onclick=()=>$("dlgItem").close();
+$("itemSave").onclick=async()=>{
+  const name=$("fName").value.trim();if(!name){toast("名前を入れてね");return}
+  const cat=$("fCat").value,old=editing?byId(editing):null;
+  const it={id:old?old.id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat,brand:$("fBrand").value.trim(),photo:pendingPhoto||(old?old.photo:"")};
+  if(pendingPhoto&&pendingMeta){if(pendingMeta.cut){it.cut=true;it.iw=pendingMeta.iw;it.ih=pendingMeta.ih}}else if(old&&old.cut){it.cut=true;it.iw=old.iw;it.ih=old.ih}
+  if(!$("rowColor").hidden&&$("fColor").value)it.color=$("fColor").value;
+  if(!$("rowWarm").hidden&&$("fWarm").value)it.warm=+$("fWarm").value;
+  if(cat==="umbrella")it.sub=$("fSub").value;
+  if(cat==="top"&&$("fInner").value)it.innerId=$("fInner").value;
+  if(!$("rowRain").hidden&&$("fRain").checked)it.rainNG=true;
+  if(cat==="bag"&&$("fPc").checked)it.pcOK=true;
+  if(!$("rowNeck").hidden&&$("fNeck").checked)it.noNeck=true;
+  if(old){ITEMS[ITEMS.indexOf(old)]=it;if(old.cat!==cat)for(const k in outfit)if(outfit[k]===old.id)outfit[k]=null}else ITEMS.push(it);
+  curTab=cat;await saveItems();$("dlgItem").close();render();
+};
+$("itemDel").onclick=async()=>{
+  const i=byId(editing);if(!i||!confirm("「"+i.name+"」を削除しますか？"))return;
+  ITEMS=ITEMS.filter(x=>x!==i);for(const k in outfit)if(outfit[k]===i.id)outfit[k]=null;
+  RULES=RULES.filter(r=>r.a!==i.id&&r.b!==i.id);ITEMS.forEach(x=>{if(x.innerId===i.id)delete x.innerId});
+  await saveItems();saveMisc();$("dlgItem").close();render();
+};
+
+/* ---------- rule dialog ---------- */
+function itemOpts(){return ORDER.flatMap(k=>{const l=ITEMS.filter(i=>i.cat===k);return l.length?[`<optgroup label="${CATS[k]}">`+l.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")+"</optgroup>"]:[]}).join("")}
+function onlyIds(){const c=$("rOCat").value;$("rOIds").innerHTML=ITEMS.filter(i=>i.cat===c).map(i=>`<label class="f inline" style="margin:0"><input type="checkbox" value="${esc(i.id)}"><span>${esc(i.name)}</span></label>`).join("")||'<span class="empty">この種類のアイテムがまだありません</span>'}
+function ruleType(){const t=$("rType").value;$("rowB").hidden=t!=="ng";$("rowOnly").hidden=t!=="only";$("rowColorRule").hidden=t!=="color"}
+$("addrule").onclick=()=>{
+  if(ITEMS.length<1){toast("先に服を登録してね");return}
+  $("rA").innerHTML=itemOpts();$("rB").innerHTML=itemOpts();
+  const co=ORDER.map(k=>`<option value="${k}">${CATS[k]}</option>`).join("");$("rOCat").innerHTML=co;$("rCCat").innerHTML=co;
+  $("rCCol").innerHTML=COLORS.map(c=>`<option>${c}</option>`).join("");$("rType").value="ng";ruleType();onlyIds();$("dlgRule").showModal();
+};
+$("rType").onchange=ruleType;$("rOCat").onchange=onlyIds;
+$("ruleCancel").onclick=()=>$("dlgRule").close();
+$("ruleSave").onclick=()=>{
+  const t=$("rType").value,a=$("rA").value;let r=null;
+  if(t==="ng"){const b=$("rB").value;if(a===b){toast("同じアイテム同士は選べません");return}r={t,a,b}}
+  else if(t==="only"){r={t,a,cat:$("rOCat").value,ids:[...$("rOIds").querySelectorAll("input:checked")].map(x=>x.value)}}
+  else r={t,a,cat:$("rCCat").value,color:$("rCCol").value};
+  RULES.push(r);saveMisc();$("dlgRule").close();render();
+};
+
+/* ---------- settings dialog ---------- */
+function renderTT(){
+  const ul=$("ttlist");ul.innerHTML="";
+  TT.slice().sort((a,b)=>((a.day+6)%7)-((b.day+6)%7)||a.period-b.period).forEach(c=>{const li=document.createElement("li");const s=document.createElement("span");s.textContent=DAYS[c.day]+" "+c.period+"限 "+c.name;
+    const b=document.createElement("button");b.type="button";b.className="btn small danger";b.textContent="削除";b.onclick=()=>{TT=TT.filter(x=>x!==c);saveMisc();renderTT();renderWx()};li.appendChild(s);li.appendChild(b);ul.appendChild(li)});
+  if(!TT.length)ul.innerHTML='<li><span class="empty">授業はまだ登録されていません</span></li>';
+}
+$("openset").onclick=()=>{
+  $("ttDay").innerHTML=[1,2,3,4,5,6,0].map(d=>`<option value="${d}">${DAYS[d]}</option>`).join("");
+  $("sPc").checked=SET.pcOnClass;$("sCls").value=SET.cls;$("sDaily").value=SET.daily;$("cityRes").textContent="";$("cityQ").value="";
+  renderTT();$("dlgSet").showModal();
+};
+$("ttAdd").onclick=()=>{const n=$("ttName").value.trim(),p=+$("ttPer").value;if(!n||!p){toast("授業名と時限を入れてね");return}
+  TT.push({day:+$("ttDay").value,period:p,name:n});$("ttName").value="";saveMisc();renderTT();renderWx()};
+$("setClose").onclick=()=>{SET.pcOnClass=$("sPc").checked;SET.cls=$("sCls").value;SET.daily=$("sDaily").value;saveMisc();$("dlgSet").close();render()};
+$("cityGo").onclick=async()=>{
+  const q=$("cityQ").value.trim();if(!q)return;$("cityRes").textContent="検索中…";
+  try{const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=5&language=ja");const j=await r.json();
+    const res=j.results||[];$("cityRes").innerHTML=res.length?"":"見つかりませんでした";
+    res.forEach(c=>{const b=document.createElement("button");b.type="button";b.className="btn small";b.style.margin="4px 4px 0 0";b.textContent=c.name+(c.admin1?"（"+c.admin1+"）":"");
+      b.onclick=()=>{LOC={name:c.name,lat:c.latitude,lon:c.longitude};saveMisc();$("cityRes").textContent="場所を「"+c.name+"」にしました";loadWx()};$("cityRes").appendChild(b)});
+  }catch(e){$("cityRes").textContent="検索できませんでした。ネット接続を確認してね。"}
+};
+$("cityHere").onclick=()=>{
+  if(!navigator.geolocation){$("cityRes").textContent="この端末では現在地を使えません";return}
+  $("cityRes").textContent="現在地を取得中…";
+  navigator.geolocation.getCurrentPosition(p=>{LOC={name:"現在地",lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};saveMisc();$("cityRes").textContent="場所を現在地にしました";loadWx()},()=>{$("cityRes").textContent="現在地を取得できませんでした（許可が必要です）"});
+};
+
+/* ---------- backup ---------- */
+$("export").onclick=()=>{
+  const blob=new Blob([JSON.stringify({v:1,items:ITEMS,rules:RULES,tt:TT,worn:WORN,set:SET,loc:LOC})],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="closet-backup.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("import").onclick=()=>$("importfile").click();
+$("importfile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!Array.isArray(j.items))throw new Error("bad");
+    if(!confirm("いまのデータを、このファイルの内容で置きかえます。よろしいですか？"))return;
+    ITEMS=j.items;RULES=j.rules||[];TT=j.tt||[];WORN=j.worn||[];if(j.set)SET=Object.assign(SET,j.set);if(j.loc)LOC=j.loc;
+    for(const k in outfit)outfit[k]=null;await saveItems();saveMisc();render();loadWx();toast("読み込みました");
+  }catch(err){toast("このファイルは読み込めませんでした")}
+  e.target.value="";
+};
+
+/* ---------- crop one photo into several ---------- */
+let cropIdx=-1,cropRects=[],cropImg=null,cropTmp=null;
+async function openCrop(idx){cropIdx=idx;cropRects=[];cropTmp=null;cropImg=await loadImg(BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;drawCrop();$("dlgCrop").showModal()}
+function drawCrop(){
+  const cv=$("cropCv"),g=cv.getContext("2d");g.drawImage(cropImg,0,0);const lw=Math.max(3,cv.width/200),fs=Math.round(cv.width/20);g.lineWidth=lw;g.font=fs+"px sans-serif";
+  cropRects.concat(cropTmp?[cropTmp]:[]).forEach((r,k)=>{g.fillStyle="rgba(138,114,84,.18)";g.fillRect(r.x,r.y,r.w,r.h);g.strokeStyle="#8a7254";g.strokeRect(r.x,r.y,r.w,r.h);g.fillStyle="#3b342d";g.fillText(String(k+1),r.x+lw*2,r.y+fs)});
+  $("cropList").textContent=cropRects.length?cropRects.length+"か所を囲みました":"まだ囲んでいません";
+}
+(function(){
+  const cv=$("cropCv"),pos=ev=>{const r=cv.getBoundingClientRect();return{x:Math.max(0,Math.min(cv.width,(ev.clientX-r.left)*cv.width/r.width)),y:Math.max(0,Math.min(cv.height,(ev.clientY-r.top)*cv.height/r.height))}};
+  cv.onpointerdown=ev=>{cv.setPointerCapture(ev.pointerId);const p=pos(ev);cropTmp={x:p.x,y:p.y,w:0,h:0,sx:p.x,sy:p.y}};
+  cv.onpointermove=ev=>{if(!cropTmp)return;const p=pos(ev);cropTmp.x=Math.min(p.x,cropTmp.sx);cropTmp.y=Math.min(p.y,cropTmp.sy);cropTmp.w=Math.abs(p.x-cropTmp.sx);cropTmp.h=Math.abs(p.y-cropTmp.sy);drawCrop()};
+  cv.onpointerup=()=>{if(!cropTmp)return;if(cropTmp.w>cv.width*.05&&cropTmp.h>cv.height*.05)cropRects.push({x:cropTmp.x,y:cropTmp.y,w:cropTmp.w,h:cropTmp.h});cropTmp=null;drawCrop()};
+})();
+$("cropCancel").onclick=()=>$("dlgCrop").close();
+$("cropUndo").onclick=()=>{cropRects.pop();drawCrop()};
+$("cropOk").onclick=async()=>{
+  if(!cropRects.length){toast("先に、服を四角く囲んでね");return}
+  const src=BULK[cropIdx],rows=[];
+  for(const r of cropRects){
+    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));
+    c.getContext("2d").drawImage(cropImg,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
+    const raw=await shrink(c.toDataURL("image/jpeg",.9),560);
+    rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:src.cat,warm:"",sub:UMB[0],pc:false,rain:false});
+  }
+  BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
+};
+
+/* ---------- bulk register ---------- */
+let procRunning=false;
+function updateSave(){const left=BULK.filter(b=>b.pending).length;const s=$("bulkSave");s.disabled=left>0;s.textContent=left?("処理中…（残り"+left+"）"):(BULK.length+"点を登録する")}
+async function procAll(){
+  if(procRunning)return;procRunning=true;
+  while(true){
+    const b=BULK.find(x=>x.pending);if(!b)break;
+    cutStatus=m=>{$("bulkStatus").textContent=m};
+    $("bulkStatus").textContent=b.mode==="cut"?"切り抜き中…":"";
+    try{const r=await processPhoto(b.raw,b.mode);Object.assign(b,r)}catch(e){b.cut=false}
+    b.pending=false;if(b.el){b.el.classList.remove("busy");const im=b.el.querySelector(".bth img");if(im)im.src=b.photo}
+    updateSave();
+  }
+  $("bulkStatus").textContent="";procRunning=false;updateSave();
+}
+let BULK=[];
+$("bulkbtn").onclick=()=>$("bulkfile").click();
+$("bulkfile").onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;toast("写真を読み込み中…");BULK=[];
+  for(const f of fs){try{const big=await readPhoto(f,1400),raw=await shrink(big,560);BULK.push({big,raw,mode:"cut",pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:curTab,warm:"",sub:UMB[0],pc:false,rain:false})}catch(err){}}
+  e.target.value="";if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
+  renderBulk();$("dlgBulk").showModal();procAll();
+};
+function renderBulk(){
+  const box=$("bulkRows");box.innerHTML="";
+  BULK.forEach((b,idx)=>{
+    const r=document.createElement("div");r.className="brow";
+    r.innerHTML='<div class="bth"><img src="'+b.photo+'" alt=""></div><div class="bf">'+
+      '<input type="text" class="bn" placeholder="名前（例：白のニット）" value="'+esc(b.name)+'">'+
+      '<input type="text" class="bb" placeholder="ブランド（任意）" value="'+esc(b.brand)+'">'+
+      '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
+      '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
+      '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
+      '<div class="opts"><label>背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bsplit" type="button">1枚に複数ある？切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
+      '<button class="btn small danger bx" type="button">削除</button>';
+    const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
+    r.querySelector(".bn").oninput=e=>b.name=e.target.value;
+    r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
+    r.querySelector(".bc").onchange=e=>{b.cat=e.target.value;vis()};
+    r.querySelector(".bw").onchange=e=>b.warm=e.target.value;
+    r.querySelector(".bs").onchange=e=>b.sub=e.target.value;
+    r.querySelector(".bp").onchange=e=>b.pc=e.target.checked;
+    r.querySelector(".br").onchange=e=>b.rain=e.target.checked;
+    r.querySelector(".bg").onchange=e=>{b.mode=e.target.value;b.pending=true;r.classList.add("busy");procAll()};
+    r.querySelector(".bsplit").onclick=()=>openCrop(idx);
+    r.querySelector(".bx").onclick=()=>{BULK.splice(idx,1);if(!BULK.length){$("dlgBulk").close();return}renderBulk()};
+    b.el=r;if(b.pending)r.classList.add("busy");vis();box.appendChild(r);
+  });
+  updateSave();
+}
+$("bulkCancel").onclick=()=>$("dlgBulk").close();
+$("bulkSave").onclick=async()=>{
+  const n=BULK.length;if(!n)return;
+  BULK.forEach((b,k)=>{
+    const it={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k,name:b.name.trim()||CATS[b.cat]+"（名前なし）",cat:b.cat,brand:b.brand.trim(),photo:b.photo};
+    if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}
+    if(["top","onepiece"].includes(b.cat)&&b.warm)it.warm=+b.warm;
+    if(b.cat==="umbrella")it.sub=b.sub;
+    if(b.cat==="bag"&&b.pc)it.pcOK=true;
+    if(["bottom","onepiece","shoes","bag"].includes(b.cat)&&b.rain)it.rainNG=true;
+    ITEMS.push(it);
+  });
+  curTab=BULK[0].cat;BULK=[];await saveItems();$("dlgBulk").close();render();toast(n+"点を登録しました");
+};
+
+$("rand").onclick=random;
+$("clear").onclick=()=>{for(const k in outfit)outfit[k]=null;render()};
+$("wear").onclick=wearToday;
+$("wxreload").onclick=loadWx;
+$("playbtn").onclick=()=>{playOn=!playOn;renderWx()};
+
+(async()=>{
+  await idb.open();
+  const saved=await idb.get("items");if(Array.isArray(saved))ITEMS=saved;
+  if(!idb.ok)toast("この環境では写真を保存できません。ブラウザの設定を確認してね。");
+  if(ITEMS.length)$("how").open=false;else $("how").open=true;
+  render();loadWx();
+})();
+</script>
+</body>
+</html>
