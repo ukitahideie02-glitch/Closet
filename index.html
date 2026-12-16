@@ -103,10 +103,13 @@ details.how{background:var(--paper);border:1px solid var(--line);border-radius:1
 details.how summary{cursor:pointer;font-weight:700;font-size:14px}
 details.how ol{margin:8px 0 0;padding-left:20px;font-size:13px;color:var(--ink)}
 
-dialog{border:none;border-radius:16px;padding:18px;width:min(460px,92vw);max-height:90vh;overflow:auto;box-shadow:0 20px 60px -20px rgba(0,0,0,.5)}
+dialog{box-sizing:border-box;border:none;border-radius:16px;padding:18px;width:min(460px,92vw);max-height:90vh;overflow-x:hidden;overflow-y:auto;box-shadow:0 20px 60px -20px rgba(0,0,0,.5)}
 dialog::backdrop{background:rgba(59,52,45,.45)}
 dialog h3{margin:0 0 10px;font-family:var(--f-disp);font-size:18px}
-.f{display:grid;gap:4px;margin-bottom:10px;font-size:13px}
+.f{display:grid;gap:4px;margin-bottom:10px;font-size:13px;min-width:0}
+dialog *{box-sizing:border-box;max-width:100%}
+input[type=file]{max-width:100%;font-size:13px}
+.bghint{font-size:12px;color:var(--mute);line-height:1.6;margin-top:2px}
 .f>span{color:var(--mute);font-weight:700;font-size:12px}
 .f input[type=text],.f input[type=number],.f select,.f textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;width:100%}
 .f.inline{display:flex;align-items:center;gap:8px}
@@ -229,12 +232,12 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <dialog id="dlgItem">
   <h3 id="itemTitle">服を登録</h3>
   <div class="f"><span>写真</span>
-    <div style="display:flex;gap:10px;align-items:center">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0">
       <div class="prev" id="prev">写真なし</div>
-      <div><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">背景がすっきりした写真だと、ボードがきれいに見えます。</div></div>
+      <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。</div></div>
     </div>
   </div>
-  <label class="f"><span>写真の背景</span><select id="fBg"></select></label>
+  <label class="f"><span>写真の背景</span><select id="fBg"></select><div class="bghint" id="bgHint"></div></label>
   <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
   <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
   <label class="f"><span>種類</span><select id="fCat"></select></label>
@@ -255,6 +258,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
+  <p class="bghint" style="margin:0 0 8px">選んだ写真は、自動で<b>服だけを切り抜いて</b>（背景を消して）ボードに並べます。切り抜きたくない写真は、各写真の「写真の背景」で変えられます。</p>
   <div class="guide"><b>暖かさの目安</b><br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -643,7 +647,7 @@ async function processPhoto(raw,mode){
 }
 function setPrev(src){$("prev").innerHTML=src?`<img src="${src}" alt="">`:"写真なし"}
 function openItem(id,cat){
-  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;fillSelect($("fBg"),BGS);const i=id?byId(id):null;
+  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;fillSelect($("fBg"),BGS);showBgHint();const i=id?byId(id):null;
   $("itemTitle").textContent=i?"服を編集":"服を登録";
   fillSelect($("fCat"),ORDER.map(k=>[k,CATS[k]]));
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
@@ -664,7 +668,10 @@ async function applyBg(){
 }
 applyBg.n=0;let pendingMeta=null;
 $("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
-$("fBg").onchange=applyBg;
+const BGHINT={cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、そのまま使います。"};
+function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
+$("fBg").onchange=()=>{showBgHint();applyBg()};
+setTimeout(showBgHint,0);
 $("itemCancel").onclick=()=>$("dlgItem").close();
 $("itemSave").onclick=async()=>{
   const name=$("fName").value.trim();if(!name){toast("名前を入れてね");return}
@@ -821,7 +828,7 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div class="opts"><label>背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bsplit" type="button">1枚に複数ある？切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
+      '<div class="opts"><label>写真の背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bsplit" type="button">1枚に複数ある？切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
       '<button class="btn small danger bx" type="button">削除</button>';
     const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
