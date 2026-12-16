@@ -126,7 +126,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .brow{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
 .brow .bth{width:84px;height:100px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
 .brow .bth{position:relative}
-.brow.busy .bth::after{content:"処理中…";position:absolute;inset:0;background:rgba(255,253,249,.8);display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.brow.busy .bth::after{content:"切り抜き中…";position:absolute;inset:0;background:rgba(255,253,249,.8);display:grid;place-items:center;font-size:12px;color:var(--mute)}
 .btn:disabled{opacity:.5;cursor:default}
 .brow .bth img{width:100%;height:100%;object-fit:contain}
 .brow .bf{display:grid;gap:6px;min-width:0}
@@ -228,7 +228,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       <div><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">背景がすっきりした写真だと、ボードがきれいに見えます。</div></div>
     </div>
   </div>
-  <label class="f"><span>写真の背景（新しく選んだ写真に使われます）</span><select id="fBg"></select></label>
+  <label class="f"><span>写真の背景</span><select id="fBg"></select></label>
   <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
   <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
   <label class="f"><span>種類</span><select id="fCat"></select></label>
@@ -256,8 +256,10 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     4：春秋はこれ1枚で、冬は重ね着で<br>
     5：暖かい冬もの
   </div>
-  <div class="note" id="bulkStatus" style="min-height:1.4em"></div>
   <div id="bulkRows"></div>
+  <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn small" id="bulkMore" type="button">＋ 写真を追加する</button></div>
+  <div class="note" id="bulkStatus" style="min-height:1.4em;margin-top:8px"></div>
+  <div class="row" style="margin-top:6px"><button class="btn small" id="bulkSkip" type="button" hidden>待たずに背景を白くする</button></div>
   <div class="row">
     <button class="btn" id="bulkCancel" type="button">キャンセル</button>
     <button class="btn primary" id="bulkSave" type="button">登録する</button>
@@ -577,7 +579,7 @@ async function whiten(src,T){
   soft.forEach(([k,t])=>{for(let j=0;j<3;j++)p[k*4+j]+=(255-p[k*4+j])*t});
   g.putImageData(d,0,0);return c.toDataURL("image/jpeg",.9);
 }
-const BGS=[["cut","切り抜き（きれい）"],["38","白くそろえる：ふつう"],["22","白くそろえる：弱"],["60","白くそろえる：強"],["0","そのまま"]];
+const BGS=[["cut","自動で切り抜く（おすすめ）"],["38","背景を白くする"],["0","そのまま使う"]];
 /* ---- in-browser cutout (ISNet via onnxruntime-web, files in ./cutout) ---- */
 let _ortP=null,_sess=null,cutStatus=()=>{};
 async function loadCutout(){
@@ -585,7 +587,7 @@ async function loadCutout(){
   if(!_ortP)_ortP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="ort.wasm.min.js";s.onload=res;s.onerror=()=>rej(new Error("ort"));document.head.appendChild(s)});
   await _ortP;
   ort.env.wasm.numThreads=1;ort.env.wasm.proxy=true;ort.env.wasm.wasmPaths=new URL("./",location.href).href;
-  cutStatus("切り抜きの準備中…（初回だけ、少し時間がかかります）");
+  cutStatus("切り抜きの準備中…（最初の1回だけ、約46MBを読み込みます）");;
   let cache=null;try{cache=await caches.open("closet-model-v1")}catch(e){}
   const bufs=[];
   for(const p of ["model.part1","model.part2"]){
@@ -629,7 +631,7 @@ let cutWarned=false;
 async function processPhoto(raw,mode){
   if(mode==="cut"){
     try{return await cutoutPhoto(raw)}
-    catch(e){if(!cutWarned){cutWarned=true;toast("切り抜きを使えませんでした。かわりに背景を白くそろえます。")}mode="38"}
+    catch(e){if(!cutWarned){cutWarned=true;toast("自動で切り抜けなかったので、背景を白くしました。")}mode="38"}
   }
   return{photo:await whiten(raw,+mode),cut:false,iw:0,ih:0};
 }
@@ -775,26 +777,33 @@ $("cropOk").onclick=async()=>{
 
 /* ---------- bulk register ---------- */
 let procRunning=false;
-function updateSave(){const left=BULK.filter(b=>b.pending).length;const s=$("bulkSave");s.disabled=left>0;s.textContent=left?("処理中…（残り"+left+"）"):(BULK.length+"点を登録する")}
+let autoSave=false,tick=null,tStart=0;
+function updateSave(){const left=BULK.filter(b=>b.pending).length;const s=$("bulkSave");
+  s.disabled=false;s.textContent=autoSave&&left?("切り抜きが終わったら自動で登録します（あと"+left+"枚）"):left?("登録する（切り抜きが終わるまで待ちます・あと"+left+"枚）"):(BULK.length+"点を登録する");
+  $("bulkSkip").hidden=!BULK.some(b=>b.pending&&b.mode==="cut")}
 async function procAll(){
   if(procRunning)return;procRunning=true;
   while(true){
     const b=BULK.find(x=>x.pending);if(!b)break;
-    cutStatus=m=>{$("bulkStatus").textContent=m};
-    $("bulkStatus").textContent=b.mode==="cut"?"切り抜き中…":"";
+    const done=BULK.filter(x=>!x.pending).length,all=BULK.length;
+    const msg0=b.mode==="cut"?"写真を切り抜いています… "+(done+1)+"枚目 / 全"+all+"枚":"写真を整えています… "+(done+1)+"枚目 / 全"+all+"枚";
+    let base=msg0;cutStatus=m=>{base=m};tStart=Date.now();
+    clearInterval(tick);tick=setInterval(()=>{$("bulkStatus").textContent=base+"（"+Math.round((Date.now()-tStart)/1000)+"秒）"},500);
+    $("bulkStatus").textContent=base;
     try{const r=await processPhoto(b.raw,b.mode);Object.assign(b,r)}catch(e){b.cut=false}
-    b.pending=false;if(b.el){b.el.classList.remove("busy");const im=b.el.querySelector(".bth img");if(im)im.src=b.photo}
+    clearInterval(tick);b.pending=false;if(b.el){b.el.classList.remove("busy");const im=b.el.querySelector(".bth img");if(im)im.src=b.photo}
     updateSave();
   }
-  $("bulkStatus").textContent="";procRunning=false;updateSave();
+  clearInterval(tick);$("bulkStatus").textContent="";procRunning=false;updateSave();
+  if(autoSave&&$("dlgBulk").open&&BULK.length){autoSave=false;await doSave()}else autoSave=false;
 }
 let BULK=[];
 $("bulkbtn").onclick=()=>$("bulkfile").click();
 $("bulkfile").onchange=async e=>{
-  const fs=[...e.target.files];if(!fs.length)return;toast("写真を読み込み中…");BULK=[];
+  const fs=[...e.target.files];if(!fs.length)return;toast("写真を読み込み中…");if(!$("dlgBulk").open)BULK=[];
   for(const f of fs){try{const big=await readPhoto(f,1400),raw=await shrink(big,560);BULK.push({big,raw,mode:"cut",pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:curTab,warm:"",sub:UMB[0],pc:false,rain:false})}catch(err){}}
   e.target.value="";if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
-  renderBulk();$("dlgBulk").showModal();procAll();
+  renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
 };
 function renderBulk(){
   const box=$("bulkRows");box.innerHTML="";
@@ -823,8 +832,14 @@ function renderBulk(){
   });
   updateSave();
 }
-$("bulkCancel").onclick=()=>$("dlgBulk").close();
+$("bulkMore").onclick=()=>$("bulkfile").click();
+$("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&b.mode==="cut"&&b!==BULK.find(x=>x.pending)){b.mode="38";const s=b.el&&b.el.querySelector(".bg");if(s)s.value="38"}});updateSave();toast("残りの写真は、背景を白くする方法に切り替えました")};
+$("bulkCancel").onclick=()=>{autoSave=false;BULK.forEach(b=>{if(b.pending&&b.mode==="cut")b.mode="38"});$("dlgBulk").close()};
 $("bulkSave").onclick=async()=>{
+  if(BULK.some(b=>b.pending)){autoSave=true;updateSave();toast("切り抜きが終わったら、自動で登録します");return}
+  await doSave();
+};
+async function doSave(){
   const n=BULK.length;if(!n)return;
   BULK.forEach((b,k)=>{
     const it={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k,name:b.name.trim()||CATS[b.cat]+"（名前なし）",cat:b.cat,brand:b.brand.trim(),photo:b.photo};
@@ -836,7 +851,7 @@ $("bulkSave").onclick=async()=>{
     ITEMS.push(it);
   });
   curTab=BULK[0].cat;BULK=[];await saveItems();$("dlgBulk").close();render();toast(n+"点を登録しました");
-};
+}
 
 $("rand").onclick=random;
 $("clear").onclick=()=>{for(const k in outfit)outfit[k]=null;render()};
