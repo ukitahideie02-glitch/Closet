@@ -590,7 +590,7 @@ async function whiten(src,T){
   soft.forEach(([k,t])=>{for(let j=0;j<3;j++)p[k*4+j]+=(255-p[k*4+j])*t});
   g.putImageData(d,0,0);return c.toDataURL("image/jpeg",.9);
 }
-const BGS=[["cut","自動で切り抜く（おすすめ）"],["38","背景を白くする"],["0","そのまま使う"]];
+const BGS=[["cut","自動で切り抜く（おすすめ）"],["cutfill","切り抜く（服が欠けたとき用）"],["38","背景を白くする"],["0","そのまま使う"]];
 /* ---- in-browser cutout (ISNet via onnxruntime-web, files in ./cutout) ---- */
 let _ortP=null,_sess=null,cutStatus=()=>{};
 async function loadCutout(){
@@ -610,9 +610,24 @@ async function loadCutout(){
   _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all",enableCpuMemArena:false,enableMemPattern:false});
   return _sess;
 }
+const isCut=m=>m==="cut"||m==="cutfill";
+/* fill parts of the garment that the model wrongly called background: close the silhouette, then fill only pixels that are not background-coloured */
+function fillGarmentHoles(bin,px,S){
+  const n=S*S,col=[[],[],[]];
+  const add=(x,y)=>{const k=(y*S+x)*4;col[0].push(px[k]);col[1].push(px[k+1]);col[2].push(px[k+2])};
+  for(let i=0;i<S;i++){add(i,0);add(i,S-1);add(0,i);add(S-1,i)}
+  const bg=col.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]});
+  const fill=new Uint8Array(n),isFg=k=>Math.max(Math.abs(px[k*4]-bg[0]),Math.abs(px[k*4+1]-bg[1]),Math.abs(px[k*4+2]-bg[2]))>34;
+  /* rows: between the left-most and right-most garment pixel, fill what is not background-coloured */
+  for(let y=0;y<S;y++){let l=-1,r=-1;for(let x=0;x<S;x++)if(bin[y*S+x]){if(l<0)l=x;r=x}
+    if(l<0||r-l<6)continue;for(let x=l;x<=r;x++){const k=y*S+x;if(!bin[k]&&isFg(k))fill[k]=1}}
+  /* columns: same, so that holes under a collar or above a hem are also covered */
+  for(let x=0;x<S;x++){let t=-1,u=-1;for(let y=0;y<S;y++)if(bin[y*S+x]){if(t<0)t=y;u=y}
+    if(t<0||u-t<6)continue;for(let y=t;y<=u;y++){const k=y*S+x;if(!bin[k]&&isFg(k))fill[k]=1}}
+  return fill}
 let _mq=Promise.resolve();
 const serial=fn=>{const p=_mq.then(fn,fn);_mq=p.catch(()=>{});return p};
-async function cutoutPhoto(src){
+async function cutoutPhoto(src,fillHoles){
   const sess=await loadCutout();
   const im=await loadImg(src),W=im.width,H=im.height,S=512;
   const c=document.createElement("canvas");c.width=S;c.height=S;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,S,S);g.drawImage(im,0,0,S,S);
@@ -623,7 +638,8 @@ async function cutoutPhoto(src){
   const out=await sess.run({[sess.inputNames[0]]:new ort.Tensor("float32",inp,[1,3,S,S])});
   const o=out[sess.outputNames[0]].data;let lo=1e9,hi=-1e9;for(let k=0;k<n;k++){if(o[k]<lo)lo=o[k];if(o[k]>hi)hi=o[k]}
   const mc=document.createElement("canvas");mc.width=S;mc.height=S;const mg=mc.getContext("2d"),md=mg.createImageData(S,S);
-  for(let k=0;k<n;k++){const v=Math.round((o[k]-lo)/(hi-lo+1e-9)*255);md.data[k*4]=v;md.data[k*4+1]=v;md.data[k*4+2]=v;md.data[k*4+3]=255}
+  let fm=null;if(fillHoles){const bn=new Uint8Array(n);for(let k=0;k<n;k++)bn[k]=((o[k]-lo)/(hi-lo+1e-9))>.5?1:0;fm=fillGarmentHoles(bn,px,S)}
+  for(let k=0;k<n;k++){const v=(fm&&fm[k])?255:Math.round((o[k]-lo)/(hi-lo+1e-9)*255);md.data[k*4]=v;md.data[k*4+1]=v;md.data[k*4+2]=v;md.data[k*4+3]=255}
   mg.putImageData(md,0,0);
   const fc=document.createElement("canvas");fc.width=W;fc.height=H;const fg=fc.getContext("2d");
   fg.imageSmoothingQuality="high";fg.drawImage(mc,0,0,W,H);const mk=fg.getImageData(0,0,W,H).data;
@@ -702,10 +718,40 @@ async function splitPhoto(src){
   res.sort((a,b)=>Math.abs(a.cy-b.cy)>Math.min(a.sh,b.sh)*.4?a.cy-b.cy:a.cx-b.cx);
   return res;
 }
+/* keep only the main garment of a crop: other garments that peek in are painted white */
+async function isolateMain(src){
+  const sess=await loadCutout();
+  const im=await loadImg(src),W=im.width,H=im.height,S=512,n=S*S;
+  const c=document.createElement("canvas");c.width=S;c.height=S;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,S,S);g.drawImage(im,0,0,S,S);
+  const px=g.getImageData(0,0,S,S).data,inp=new Float32Array(3*n);let mx=1e-6;
+  for(let k=0;k<n*4;k+=4)mx=Math.max(mx,px[k],px[k+1],px[k+2]);
+  const mean=[.485,.456,.406];
+  for(let k=0;k<n;k++)for(let j=0;j<3;j++)inp[j*n+k]=px[k*4+j]/mx-mean[j];
+  const out=await sess.run({[sess.inputNames[0]]:new ort.Tensor("float32",inp,[1,3,S,S])});
+  const o=out[sess.outputNames[0]].data;let lo=1e9,hi=-1e9;for(let k=0;k<n;k++){if(o[k]<lo)lo=o[k];if(o[k]>hi)hi=o[k]}
+  const bin=new Uint8Array(n);for(let k=0;k<n;k++)bin[k]=((o[k]-lo)/(hi-lo+1e-9))>.5?1:0;
+  const dil=dilateMask(bin,S,4),lab=new Int32Array(n),comps=[];let id=0;
+  for(let s=0;s<n;s++){if(!dil[s]||lab[s])continue;id++;const st=[s];lab[s]=id;let solid=0,edge=false;
+    while(st.length){const p=st.pop(),x=p%S,y=(p/S)|0;if(bin[p])solid++;if(x<2||y<2||x>S-3||y>S-3)edge=true;
+      if(x>0&&dil[p-1]&&!lab[p-1]){lab[p-1]=id;st.push(p-1)}if(x<S-1&&dil[p+1]&&!lab[p+1]){lab[p+1]=id;st.push(p+1)}
+      if(y>0&&dil[p-S]&&!lab[p-S]){lab[p-S]=id;st.push(p-S)}if(y<S-1&&dil[p+S]&&!lab[p+S]){lab[p+S]=id;st.push(p+S)}}
+    comps.push({id,solid,edge})}
+  const real=comps.filter(q=>q.solid>=n*.002);if(!real.length)return src;
+  real.sort((a,b)=>b.solid-a.solid);const main=real[0];if(main.solid<n*.02)return src;
+  /* keep the main garment (and its detached parts); everything else, including slivers of neighbouring garments, becomes white */
+  const drop=new Set(real.filter(q=>q!==main&&(q.edge||q.solid>=main.solid*.15)).map(q=>q.id));
+  const keep=new Uint8Array(n);for(let k=0;k<n;k++)keep[k]=(dil[k]&&!drop.has(lab[k]))?1:0;
+  const wide=dilateMask(keep,S,14),pc=document.createElement("canvas");pc.width=S;pc.height=S;const pg2=pc.getContext("2d"),pd=pg2.createImageData(S,S);
+  let changed=0;
+  for(let k=0;k<n;k++){const w=wide[k]?0:255;if(w)changed++;pd.data[k*4]=255;pd.data[k*4+1]=255;pd.data[k*4+2]=255;pd.data[k*4+3]=w}
+  pg2.putImageData(pd,0,0);
+  const oc=document.createElement("canvas");oc.width=W;oc.height=H;const og=oc.getContext("2d");og.drawImage(im,0,0,W,H);og.drawImage(pc,0,0,W,H);
+  return oc.toDataURL("image/jpeg",.92);
+}
 let cutWarned=false;
 async function processPhoto(raw,mode){
-  if(mode==="cut"){
-    try{return await serial(()=>cutoutPhoto(raw))}
+  if(isCut(mode)){
+    try{return await serial(()=>cutoutPhoto(raw,mode==="cutfill"))}
     catch(e){if(!cutWarned){cutWarned=true;toast("自動で切り抜けなかったので、背景を白くしました。")}mode="38"}
   }
   return{photo:await whiten(raw,+mode),cut:false,iw:0,ih:0};
@@ -747,7 +793,7 @@ $("itemSplit").onclick=async()=>{
   $("itemSplit").disabled=false;
 };
 $("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
-const BGHINT={cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、そのまま使います。"};
+const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、そのまま使います。"};
 function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
 $("fBg").onchange=()=>{showBgHint();applyBg()};
 setTimeout(showBgHint,0);
@@ -861,10 +907,13 @@ $("cropOk").onclick=async()=>{
   for(const r of cropRects){
     const c=document.createElement("canvas");c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));
     c.getContext("2d").drawImage(cropImg,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
-    const raw=await shrink(c.toDataURL("image/jpeg",.9),560);
+    let cropUrl=c.toDataURL("image/jpeg",.9);
+    $("cropOk").textContent="整えています…";
+    try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}
+    const raw=await shrink(cropUrl,560);
     rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:src.cat,warm:"",sub:UMB[0],pc:false,rain:false});
   }
-  BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
+  $("cropOk").textContent="囲んだ範囲を切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
 
 /* ---------- auto split ---------- */
@@ -879,13 +928,13 @@ let procRunning=false;
 let autoSave=false,tick=null,tStart=0;
 function updateSave(){const left=BULK.filter(b=>b.pending).length;const s=$("bulkSave");
   s.disabled=false;s.textContent=autoSave&&left?("切り抜きが終わったら自動で登録します（あと"+left+"枚）"):left?("登録する（切り抜きが終わるまで待ちます・あと"+left+"枚）"):(BULK.length+"点を登録する");
-  $("bulkSkip").hidden=!BULK.some(b=>b.pending&&b.mode==="cut")}
+  $("bulkSkip").hidden=!BULK.some(b=>b.pending&&isCut(b.mode))}
 async function procAll(){
   if(procRunning)return;procRunning=true;
   while(true){
     const b=BULK.find(x=>x.pending);if(!b)break;
     const done=BULK.filter(x=>!x.pending).length,all=BULK.length;
-    const msg0=b.mode==="cut"?"写真を切り抜いています… "+(done+1)+"枚目 / 全"+all+"枚":"写真を整えています… "+(done+1)+"枚目 / 全"+all+"枚";
+    const msg0=isCut(b.mode)?"写真を切り抜いています… "+(done+1)+"枚目 / 全"+all+"枚":"写真を整えています… "+(done+1)+"枚目 / 全"+all+"枚";
     let base=msg0;cutStatus=m=>{base=m};tStart=Date.now();
     clearInterval(tick);tick=setInterval(()=>{$("bulkStatus").textContent=base+"（"+Math.round((Date.now()-tStart)/1000)+"秒）"},500);
     $("bulkStatus").textContent=base;
@@ -939,8 +988,8 @@ function renderBulk(){
   updateSave();
 }
 $("bulkMore").onclick=()=>$("bulkfile").click();
-$("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&b.mode==="cut"&&b!==BULK.find(x=>x.pending)){b.mode="38";const s=b.el&&b.el.querySelector(".bg");if(s)s.value="38"}});updateSave();toast("残りの写真は、背景を白くする方法に切り替えました")};
-$("bulkCancel").onclick=()=>{autoSave=false;BULK.forEach(b=>{if(b.pending&&b.mode==="cut")b.mode="38"});$("dlgBulk").close()};
+$("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&isCut(b.mode)&&b!==BULK.find(x=>x.pending)){b.mode="38";const s=b.el&&b.el.querySelector(".bg");if(s)s.value="38"}});updateSave();toast("残りの写真は、背景を白くする方法に切り替えました")};
+$("bulkCancel").onclick=()=>{autoSave=false;BULK.forEach(b=>{if(b.pending&&isCut(b.mode))b.mode="38"});$("dlgBulk").close()};
 $("bulkSave").onclick=async()=>{
   if(BULK.some(b=>b.pending)){autoSave=true;updateSave();toast("切り抜きが終わったら、自動で登録します");return}
   await doSave();
