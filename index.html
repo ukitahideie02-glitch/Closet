@@ -584,7 +584,7 @@ async function loadCutout(){
   if(_sess)return _sess;
   if(!_ortP)_ortP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="ort.wasm.min.js";s.onload=res;s.onerror=()=>rej(new Error("ort"));document.head.appendChild(s)});
   await _ortP;
-  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=new URL("./",location.href).href;
+  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=true;ort.env.wasm.wasmPaths=new URL("./",location.href).href;
   cutStatus("切り抜きの準備中…（初回だけ、少し時間がかかります）");
   let cache=null;try{cache=await caches.open("closet-model-v1")}catch(e){}
   const bufs=[];
@@ -594,7 +594,7 @@ async function loadCutout(){
     bufs.push(new Uint8Array(await r.arrayBuffer()));
   }
   const all=new Uint8Array(bufs[0].length+bufs[1].length);all.set(bufs[0],0);all.set(bufs[1],bufs[0].length);
-  _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all",enableCpuMemArena:false,enableMemPattern:false});
   return _sess;
 }
 async function cutoutPhoto(src){
