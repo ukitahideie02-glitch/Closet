@@ -126,7 +126,7 @@ input[type=file]{max-width:100%;font-size:13px}
 .toast.on{opacity:1}
 footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .guide{font-size:12px;line-height:1.8;background:#f4efe6;border-radius:8px;padding:8px 12px;margin-bottom:10px;color:var(--ink)}
-.brow{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
+.brow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:start;border-top:1px solid var(--line);padding:10px 0}
 .brow .bth{width:84px;height:100px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center}
 .brow .bth{position:relative}
 .brow.busy .bth::after{content:"切り抜き中…";position:absolute;inset:0;background:rgba(255,253,249,.8);display:grid;place-items:center;font-size:12px;color:var(--mute)}
@@ -135,7 +135,10 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .brow .bf{display:grid;gap:6px;min-width:0}
 .brow input[type=text],.brow select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;width:100%;font-size:13px}
 .brow .two{display:grid;grid-template-columns:1fr 1.4fr;gap:6px}
-.brow .opts{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}
+.brow .opts{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:12px;align-items:center}
+.brow .bgb{display:flex;gap:6px;flex-wrap:wrap}
+.brow .bgn{font-size:12px;color:var(--mute);margin:0}
+.btn.small.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
 .brow .opts label{display:flex;gap:4px;align-items:center}
 @media (max-width:520px){.brow .two{grid-template-columns:1fr}}
 #cropCv{width:100%;height:auto;display:block;border-radius:8px;margin:8px 0;touch-action:none;cursor:crosshair;background:#fff}
@@ -224,7 +227,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：9
   </footer>
 </div>
 
@@ -234,7 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <div class="f"><span>写真</span>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0">
       <div class="prev" id="prev">写真なし</div>
-      <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*" multiple><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。<b>写真を複数選ぶと</b>、まとめて登録の画面に進みます。</div></div>
+      <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*" multiple><div class="note" id="photoNote" style="margin-top:6px"></div></div>
     </div>
   </div>
   <div class="f" id="rowSplit" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="itemCrop" type="button">範囲を選んで切り抜く</button><button class="btn small" id="itemSplit" type="button">複数写ってる写真を自動で分ける</button></div><div class="bghint" id="splitMsg"></div></div>
@@ -259,7 +262,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
-  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。服だけを切り抜きたい写真は、各写真の「写真の背景」で「自動で切り抜く」を選んでね。1枚に服が何着も写っているときは「自動で分ける」「手動で切り分ける」が使えます。</p>
+  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたいときは「背景を白くする」、服だけを切り抜きたいときは「切り抜く」を押してね。1枚に服が何着も写っているときは「自動で分ける」「手動で切り分ける」が使えます。</p>
   <div class="guide"><b>暖かさの目安</b><br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -768,7 +771,7 @@ async function processPhoto(raw,mode){
 }
 function setPrev(src){$("prev").innerHTML=src?`<img src="${src}" alt="">`:"写真なし"}
 function openItem(id,cat){
-  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;pendingBig=null;$("rowSplit").hidden=true;$("splitMsg").textContent="";fillSelect($("fBg"),BGS);showBgHint();const i=id?byId(id):null;
+  editing=id;pendingPhoto=null;pendingRaw=null;pendingMeta=null;pendingBig=null;$("rowSplit").hidden=true;$("splitMsg").textContent="";$("photo").multiple=!id;$("photoNote").textContent=id?"写真を選び直すと、この服の写真が入れ替わります。":"服が大きく写った写真がおすすめです。写真は何枚でもまとめて選べます（選ぶと、まとめて登録の画面に進みます）。";fillSelect($("fBg"),BGS);showBgHint();const i=id?byId(id):null;
   $("itemTitle").textContent=i?"服を編集":"服を登録";
   fillSelect($("fCat"),ORDER.map(k=>[k,CATS[k]]));
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
@@ -779,7 +782,7 @@ function openItem(id,cat){
   $("fName").value=i?i.name:"";$("fBrand").value=i&&i.brand||"";$("fColor").value=i&&i.color||"";$("fWarm").value=i&&i.warm?String(i.warm):"";
   $("fSub").value=i&&i.sub||UMB[0];$("fInner").value=i&&i.innerId||"";
   $("fRain").checked=!!(i&&i.rainNG);$("fPc").checked=!!(i&&i.pcOK);$("fNeck").checked=!!(i&&i.noNeck);
-  $("photo").value="";setPrev(i&&i.photo);$("itemDel").hidden=!i;
+  $("photo").value="";setPrev(i&&i.photo);$("itemDel").hidden=!i;$("rowSplit").hidden=!(i&&i.photo);
   updateFields();$("dlgItem").showModal();
 }
 $("fCat").onchange=updateFields;
@@ -789,15 +792,28 @@ async function applyBg(){
 }
 applyBg.n=0;let pendingMeta=null;
 let pendingBig=null;
-$("itemCrop").onclick=()=>{
-  if(!pendingBig)return;
-  BULK=[{big:pendingBig,raw:pendingRaw,mode:"0",pending:false,temp:true,photo:pendingRaw,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:"",sub:UMB[0],pc:false,rain:false}];
+async function flatWhite(src,max){
+  const im=await loadImg(src),k=Math.min(1,(max||1400)/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*k)),h=Math.max(1,Math.round(im.height*k));
+  const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(im,0,0,w,h);return c.toDataURL("image/jpeg",.92);
+}
+async function editSource(){
+  if(pendingBig)return pendingBig;
+  const old=editing?byId(editing):null;
+  if(old&&old.photo){pendingBig=await flatWhite(old.photo);pendingRaw=pendingRaw||pendingBig;return pendingBig}
+  return null;
+}
+$("itemCrop").onclick=async()=>{
+  const src=await editSource();if(!src){toast("先に写真を選んでね");return}
+  const old=editing?byId(editing):null;
+  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),replaceId:old?old.id:undefined}];
   $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
 };
 $("itemSplit").onclick=async()=>{
-  if(!pendingBig)return;$("itemSplit").disabled=true;
-  try{const rows=await autoSplit(pendingBig,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
+  $("itemSplit").disabled=true;
+  try{const src=await editSource();if(!src){toast("先に写真を選んでね");$("itemSplit").disabled=false;return}
+    const rows=await autoSplit(src,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
+    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
   }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね。"}
   $("itemSplit").disabled=false;
@@ -921,7 +937,7 @@ $("cropOk").onclick=async()=>{
     $("cropOk").textContent="整えています…";
     try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}
     const raw=await shrink(cropUrl,560);
-    rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:src.cat,warm:"",sub:UMB[0],pc:false,rain:false});
+    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,replaceId:first?src.replaceId:undefined});
   }
   $("cropOk").textContent="囲んだ範囲を切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
@@ -948,7 +964,7 @@ async function procAll(){
     let base=msg0;cutStatus=m=>{base=m};tStart=Date.now();
     clearInterval(tick);tick=setInterval(()=>{$("bulkStatus").textContent=base+"（"+Math.round((Date.now()-tStart)/1000)+"秒）"},500);
     $("bulkStatus").textContent=base;
-    try{const r=await processPhoto(b.raw,b.mode);Object.assign(b,r)}catch(e){b.cut=false}
+    try{const r=await processPhoto(b.raw,b.mode);Object.assign(b,r);b.bg=r.bg}catch(e){b.cut=false}
     clearInterval(tick);b.pending=false;if(b.el){b.el.classList.remove("busy");const im=b.el.querySelector(".bth img");if(im)im.src=b.photo}
     updateSave();
   }
@@ -974,8 +990,8 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div class="opts"><label>写真の背景 <select class="bg" style="width:auto">'+BGS.map(o=>'<option value="'+o[0]+'"'+(o[0]===b.mode?" selected":"")+'>'+o[1]+'</option>').join("")+'</select></label><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">手動で切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label></div></div>'+
-      '<button class="btn small danger bx" type="button">削除</button>';
+      '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
+      '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">手動で切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
@@ -984,7 +1000,13 @@ function renderBulk(){
     r.querySelector(".bs").onchange=e=>b.sub=e.target.value;
     r.querySelector(".bp").onchange=e=>b.pc=e.target.checked;
     r.querySelector(".br").onchange=e=>b.rain=e.target.checked;
-    r.querySelector(".bg").onchange=e=>{b.mode=e.target.value;b.pending=true;r.classList.add("busy");procAll()};
+    const bgUi=()=>{const m=b.mode;r.querySelector(".bgw").classList.toggle("on",m==="38");r.querySelector(".bgc").classList.toggle("on",m==="cut"||m==="cutfill");r.querySelector(".bgf").style.display=isCut(m)?"":"none";r.querySelector(".bgf").classList.toggle("on",m==="cutfill");
+      r.querySelector(".bgn").textContent=m==="38"?"背景を白くしています。もう一度押すと元に戻ります。":m==="cutfill"?"服だけを切り抜いています（欠けた部分を埋めるモード）。":isCut(m)?"服だけを切り抜いています。もう一度押すと元に戻ります。":"写真をそのまま枠に入れます。"};
+    const setMode=m=>{b.mode=m;b.pending=true;r.classList.add("busy");bgUi();procAll()};
+    r.querySelector(".bgw").onclick=()=>setMode(b.mode==="38"?"0":"38");
+    r.querySelector(".bgc").onclick=()=>setMode(isCut(b.mode)?"0":"cut");
+    r.querySelector(".bgf").onclick=()=>setMode(b.mode==="cutfill"?"cut":"cutfill");
+    bgUi();
     r.querySelector(".bsplit").onclick=()=>openCrop(idx);
     r.querySelector(".bauto").onclick=async()=>{
       r.classList.add("busy");$("bulkStatus").textContent="写真の中の服を探しています…";
@@ -999,7 +1021,7 @@ function renderBulk(){
   updateSave();
 }
 $("bulkMore").onclick=()=>$("bulkfile").click();
-$("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&isCut(b.mode)&&b!==BULK.find(x=>x.pending)){b.mode="38";const s=b.el&&b.el.querySelector(".bg");if(s)s.value="38"}});updateSave();toast("残りの写真は、背景を白くする方法に切り替えました")};
+$("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&isCut(b.mode)&&b!==BULK.find(x=>x.pending)){b.mode="38"}});renderBulk();toast("残りの写真は、背景を白くする方法に切り替えました")};
 $("bulkCancel").onclick=()=>{autoSave=false;BULK.forEach(b=>{if(b.pending&&isCut(b.mode))b.mode="38"});$("dlgBulk").close()};
 $("bulkSave").onclick=async()=>{
   if(BULK.some(b=>b.pending)){autoSave=true;updateSave();toast("切り抜きが終わったら、自動で登録します");return}
@@ -1008,13 +1030,16 @@ $("bulkSave").onclick=async()=>{
 async function doSave(){
   const n=BULK.length;if(!n)return;
   BULK.forEach((b,k)=>{
-    const it={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k,name:b.name.trim()||CATS[b.cat]+"（名前なし）",cat:b.cat,brand:b.brand.trim(),photo:b.photo};
+    const old=b.replaceId?byId(b.replaceId):null;
+    const it=old?{...old}:{id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k};
+    if(old){["cut","iw","ih","bg","warm","sub","pcOK","rainNG"].forEach(x=>delete it[x])}
+    it.name=b.name.trim()||CATS[b.cat]+"（名前なし）";it.cat=b.cat;it.brand=b.brand.trim();it.photo=b.photo;
     if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}else if(b.bg)it.bg=b.bg
     if(["top","onepiece"].includes(b.cat)&&b.warm)it.warm=+b.warm;
     if(b.cat==="umbrella")it.sub=b.sub;
     if(b.cat==="bag"&&b.pc)it.pcOK=true;
     if(["bottom","onepiece","shoes","bag"].includes(b.cat)&&b.rain)it.rainNG=true;
-    ITEMS.push(it);
+    if(old)ITEMS[ITEMS.indexOf(old)]=it;else ITEMS.push(it);
   });
   curTab=BULK[0].cat;BULK=[];await saveItems();$("dlgBulk").close();render();toast(n+"点を登録しました");
 }
