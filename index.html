@@ -137,7 +137,10 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .brow .two{display:grid;grid-template-columns:1fr 1.4fr;gap:6px}
 .brow .opts{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:12px;align-items:center}
 .chk{display:grid;gap:4px;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
-.chk label{display:flex;gap:6px;align-items:center;font-size:13px}
+.chk label{display:flex;gap:6px;align-items:center;font-size:13px;flex-wrap:wrap}
+.chk .nm{flex:1 1 90px;min-width:0}
+.chk .pos{width:auto;font-size:12px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.chk .pos:disabled{opacity:.45}
 .chk .none{font-size:12px;color:var(--mute)}
 .brow .binner{display:grid;gap:4px;min-width:0}
 .brow .bil{font-size:12px;color:var(--mute);line-height:1.5}
@@ -233,7 +236,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：14
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：15
   </footer>
 </div>
 
@@ -254,7 +257,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <label class="f" id="rowColor"><span>色（ルールで使います）</span><select id="fColor"></select></label>
   <label class="f" id="rowWarm"><span>暖かさ</span><select id="fWarm"></select></label>
   <label class="f" id="rowSub"><span>傘の種類</span><select id="fSub"></select></label>
-  <div class="f" id="rowInner"><span>下に着ることがあるトップス（任意）<small style="display:block;color:var(--mute);font-weight:400">カーディガンなど、別のトップスと重ねて着る服に設定します。ボードに「下に〇〇を着る」ボタンが出ます。</small></span><div id="fInner" class="chk"></div></div>
+  <div class="f" id="rowInner"><span>一緒に着ることがあるトップス（任意）<small style="display:block;color:var(--mute);font-weight:400">カーディガンなど、別のトップスと重ねて着る服に設定します。チェックを付けた服ごとに、この服の「上」に着るか「下」に着るかを選べます。ボードに「上に〇〇を着る」「下に〇〇を着る」ボタンが出ます。</small></span><div id="fInner" class="chk"></div></div>
   <label class="f inline" id="rowRain"><input type="checkbox" id="fRain"><span>雨の日は避けたい</span></label>
   <label class="f inline" id="rowPc"><input type="checkbox" id="fPc"><span>PCが入る</span></label>
   <label class="f inline" id="rowNeck"><input type="checkbox" id="fNeck"><span>これを着る日はネックレスを付けない</span></label>
@@ -358,6 +361,7 @@ const ORDER=Object.keys(CATS);
 /* board layout, 600 x 740 */
 const BOX={top:[20,24,300,330],bottom:[340,290,240,250],onepiece:[90,24,300,400],shoes:[14,440,180,270],bag:[206,560,170,150],necklace:[394,580,190,130],umbrella:[470,24,114,230]};
 const INNERBOX=[204,372,118,130];
+const OVERBOX=[326,40,138,190];
 const COLORS=["黒","白","ベージュ","グレー","ブラウン","ネイビー","ブルー","ピンク","赤","緑","黄","その他"];
 const UMB=["大きい傘","折り畳み傘","日傘"];
 const WARM=["1｜真夏の服（キャミなど）","2｜薄い長袖・しっかりした半袖","3｜薄め〜ふつうの長袖","4｜春秋はこれ1枚で、冬は重ね着で","5｜暖かい冬もの"];
@@ -378,7 +382,7 @@ let ITEMS=[],RULES=ls.get("cp-rules",[]),TT=ls.get("cp-tt",[]),WORN=ls.get("cp-w
 let SET=Object.assign({daily:"財布\nスマホの充電器",cls:"筆箱",pcOnClass:true},ls.get("cp-set",{}));
 let LOC=ls.get("cp-loc",{name:"東京",lat:35.68,lon:139.76});
 let WX=null,playOn=false,curTab="top",editing=null,pendingPhoto=null,pendingRaw=null,composedOnce=false;
-const outfit={top:null,inner:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
+const outfit={top:null,inner:null,over:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
 const byId=id=>ITEMS.find(i=>i.id===id);
 async function saveItems(){const ok=await idb.set("items",ITEMS);if(!ok)toast("この環境では写真を保存できません（プライベートモードかも）")}
 function saveMisc(){ls.set("cp-rules",RULES);ls.set("cp-tt",TT);ls.set("cp-set",SET);ls.set("cp-loc",LOC);ls.set("cp-worn",WORN.filter(w=>dayDiff(w.d)<=30))}
@@ -386,15 +390,17 @@ function saveMisc(){ls.set("cp-rules",RULES);ls.set("cp-tt",TT);ls.set("cp-set",
 /* ---------- selecting ---------- */
 function applyTo(o,id){
   const i=byId(id),n={...o};if(!i)return n;
-  if(n[i.cat]===id){n[i.cat]=null;if(i.cat==="top")n.inner=null}
-  else{n[i.cat]=id;if(i.cat==="top"||i.cat==="bottom")n.onepiece=null;if(i.cat==="onepiece"){n.top=null;n.bottom=null;n.inner=null}}
-  if(i.cat==="top"){const t=byId(n.top);if(!t||!innersOf(t).includes(n.inner))n.inner=null}
+  if(n[i.cat]===id){n[i.cat]=null;if(i.cat==="top"){n.inner=null;n.over=null}}
+  else{n[i.cat]=id;if(i.cat==="top"||i.cat==="bottom")n.onepiece=null;if(i.cat==="onepiece"){n.top=null;n.bottom=null;n.inner=null;n.over=null}}
+  if(i.cat==="top"){const t=byId(n.top);if(!t||!innersOf(t).includes(n.inner))n.inner=null;if(!t||!oversOf(t).includes(n.over))n.over=null}
   return n;
 }
-const innersOf=t=>!t?[]:(t.innerIds||(t.innerId?[t.innerId]:[])).filter(id=>byId(id));
+const layersOf=t=>{if(!t)return[];const L=t.layers?t.layers.slice():[];(t.innerIds||(t.innerId?[t.innerId]:[])).forEach(id=>{if(!L.some(l=>l.id===id))L.push({id,pos:"under"})});return L.filter(l=>byId(l.id))};
+const innersOf=t=>layersOf(t).filter(l=>l.pos!=="over").map(l=>l.id);
+const oversOf=t=>layersOf(t).filter(l=>l.pos==="over").map(l=>l.id);
 function toggle(id){Object.assign(outfit,applyTo(outfit,id));render()}
-function toggleInner(id){const t=byId(outfit.top);if(!t||!innersOf(t).includes(id))return;outfit.inner=outfit.inner===id?null:id;render()}
-const sel=o=>ORDER.flatMap(k=>k==="top"?[o.inner,o.top]:[o[k]]).filter(Boolean);
+function toggleInner(id){const t=byId(outfit.top);if(!t)return;if(innersOf(t).includes(id))outfit.inner=outfit.inner===id?null:id;else if(oversOf(t).includes(id))outfit.over=outfit.over===id?null:id;else return;render()}
+const sel=o=>ORDER.flatMap(k=>k==="top"?[o.inner,o.top,o.over]:[o[k]]).filter(Boolean);
 
 /* ---------- rules ---------- */
 function check(o){
@@ -420,7 +426,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOS
 const dayDiff=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5);
 const recent=id=>WORN.some(w=>{const n=dayDiff(w.d);return n>=0&&n<=5&&w.ids.includes(id)});
 function wearToday(){
-  const m=$("wornmsg"),td=today(),ids=[outfit.top,outfit.inner].filter(Boolean),had=WORN.find(w=>w.d===td);
+  const m=$("wornmsg"),td=today(),ids=[outfit.top,outfit.inner,outfit.over].filter(Boolean),had=WORN.find(w=>w.d===td);
   if(had&&JSON.stringify(had.ids)===JSON.stringify(ids)){WORN=WORN.filter(w=>w!==had);saveMisc();m.textContent="記録を取り消しました";render();return}
   if(!ids.length){m.textContent="先にトップスを選んでね";return}
   WORN=WORN.filter(w=>w.d!==td);WORN.push({d:td,ids});saveMisc();
@@ -440,7 +446,7 @@ function compose(){
   const rainy=pr>=30,pc=needPC();
   const warmOk=i=>{if(!d||!i.warm)return true;const w=+i.warm;return mx<=12?w>=4:mx<=16?w>=3:mx<=21?w<=4:w<=3};
   for(let t=0;t<1500;t++){
-    const relax=t>900,o={top:null,inner:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
+    const relax=t>900,o={top:null,inner:null,over:null,bottom:null,onepiece:null,shoes:null,bag:null,necklace:null,umbrella:null};
     const ops=of("onepiece").filter(i=>relax||warmOk(i));
     if(ops.length&&Math.random()<.15&&(!d||mx>12)){o.onepiece=pick(ops).id}
     else{
@@ -455,6 +461,7 @@ function compose(){
     const nk=pick(of("necklace"));o.necklace=(body&&body.noNeck)||!nk?null:nk.id;
     const t0=o.top?byId(o.top):null,cand=innersOf(t0).map(byId).filter(x=>x&&!recent(x.id));
     if(cand.length&&Math.random()<.5)o.inner=cand[Math.floor(Math.random()*cand.length)].id;
+    const candO=oversOf(t0).map(byId).filter(x=>x&&!recent(x.id));if(candO.length&&Math.random()<.5)o.over=candO[Math.floor(Math.random()*candO.length)].id;
     if(!relax){
       if(rainy&&[o.shoes,o.bag,o.bottom,o.onepiece].some(x=>x&&byId(x).rainNG))continue;
       if(pc&&o.bag&&!byId(o.bag).pcOK)continue;
@@ -482,6 +489,7 @@ function renderStage(){
     else if(k!=="onepiece"&&!(outfit.onepiece&&(k==="top"||k==="bottom"))){h+=`<div class="slot" style="${box(BOX[k])}">${CATS[k]}</div>`}
   });
   if(outfit.inner&&byId(outfit.inner))h+=card(byId(outfit.inner),INNERBOX,4);
+  if(outfit.over&&byId(outfit.over))h+=card(byId(outfit.over),OVERBOX,5);
   if(!ITEMS.length)h+=`<div class="empty-closet"><b>まず、手持ちの服を登録しよう</b><span>写真と名前だけでOK。暖かさや「雨に弱い」などは、あとから足せます。</span><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" id="firstbulk" type="button">写真をまとめて登録</button><button class="btn" id="firstadd" type="button">1点ずつ登録</button></div></div>`;
   st.innerHTML=h;const fa=$("firstadd");if(fa)fa.onclick=()=>openItem(null);const fb=$("firstbulk");if(fb)fb.onclick=()=>$("bulkfile").click();
 }
@@ -506,10 +514,10 @@ function renderGrid(){
 function renderWorn(){
   const w=$("worn");w.innerHTML="";const ids=sel(outfit);
   if(!ids.length)w.innerHTML='<span class="empty">まだ何も選んでいません。下のタブから選ぶか、「おまかせコーデ」を押してね。</span>';
-  ids.forEach(id=>{const i=byId(id);if(!i)return;const c=document.createElement("span");c.className="chip";c.textContent=(id===outfit.inner?"（中）":"")+i.name;
-    const x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label",i.name+"をはずす");x.onclick=()=>id===outfit.inner?toggleInner(id):toggle(id);c.appendChild(x);w.appendChild(c)});
+  ids.forEach(id=>{const i=byId(id);if(!i)return;const c=document.createElement("span");c.className="chip";c.textContent=(id===outfit.inner?"（下）":id===outfit.over?"（上）":"")+i.name;
+    const x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label",i.name+"をはずす");x.onclick=()=>(id===outfit.inner||id===outfit.over)?toggleInner(id):toggle(id);c.appendChild(x);w.appendChild(c)});
   const ib=$("innerbar");ib.innerHTML="";const t=byId(outfit.top);
-  innersOf(t).map(byId).forEach(inn=>{const b=document.createElement("button");b.type="button";b.className="btn small";b.setAttribute("aria-pressed",String(outfit.inner===inn.id));b.textContent=(outfit.inner===inn.id?"● ":"")+"下に"+inn.name+"を着る";b.onclick=()=>toggleInner(inn.id);ib.appendChild(b)});
+  layersOf(t).forEach(l=>{const inn=byId(l.id),on=l.pos==="over"?outfit.over===inn.id:outfit.inner===inn.id;const b=document.createElement("button");b.type="button";b.className="btn small";b.setAttribute("aria-pressed",String(on));b.textContent=(on?"● ":"")+(l.pos==="over"?"上に":"下に")+inn.name+"を着る";b.onclick=()=>toggleInner(inn.id);ib.appendChild(b)});
 }
 function renderChecks(){
   const ul=$("checks");ul.innerHTML="";const add=(c,t)=>{const li=document.createElement("li");li.className=c;li.textContent=t;ul.appendChild(li)};
@@ -788,7 +796,7 @@ function openItem(id,cat){
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
   fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);$("fWarm").options[0].textContent="ー（選ばない）";
   fillSelect($("fSub"),UMB.map(u=>[u,u]));
-  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),i?innersOf(i):[]);
+  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),i?layersOf(i):[]);
   $("fCat").value=i?i.cat:(cat||curTab);
   $("fName").value=i?i.name:"";$("fBrand").value=i&&i.brand||"";$("fColor").value=i&&i.color||"";$("fWarm").value=i&&i.warm?String(i.warm):"";
   $("fSub").value=i&&i.sub||UMB[0];
@@ -816,7 +824,7 @@ async function editSource(){
 $("itemCrop").onclick=async()=>{
   const src=await editSource();if(!src){toast("先に写真を選んでね");return}
   const old=editing?byId(editing):null;
-  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),inners:chkVals($("fInner")),replaceId:old?old.id:undefined}];
+  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),layers:chkVals($("fInner")),replaceId:old?old.id:undefined}];
   $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
 };
 $("itemSplit").onclick=async()=>{
@@ -824,7 +832,7 @@ $("itemSplit").onclick=async()=>{
   try{const src=await editSource();if(!src){toast("先に写真を選んでね");$("itemSplit").disabled=false;return}
     const rows=await autoSplit(src,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
-    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,inners:chkVals($("fInner")),name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
+    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,layers:chkVals($("fInner")),name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
   }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね。"}
   $("itemSplit").disabled=false;
@@ -843,7 +851,7 @@ $("itemSave").onclick=async()=>{
   if(!$("rowColor").hidden&&$("fColor").value)it.color=$("fColor").value;
   if(!$("rowWarm").hidden&&$("fWarm").value)it.warm=+$("fWarm").value;
   if(cat==="umbrella")it.sub=$("fSub").value;
-  if(cat==="top"){const iv=chkVals($("fInner"));if(iv.length)it.innerIds=iv}
+  if(cat==="top"){const iv=chkVals($("fInner"));if(iv.length)it.layers=iv}
   if(!$("rowRain").hidden&&$("fRain").checked)it.rainNG=true;
   if(cat==="bag"&&$("fPc").checked)it.pcOK=true;
   if(!$("rowNeck").hidden&&$("fNeck").checked)it.noNeck=true;
@@ -853,7 +861,7 @@ $("itemSave").onclick=async()=>{
 $("itemDel").onclick=async()=>{
   const i=byId(editing);if(!i||!confirm("「"+i.name+"」を削除しますか？"))return;
   ITEMS=ITEMS.filter(x=>x!==i);for(const k in outfit)if(outfit[k]===i.id)outfit[k]=null;
-  RULES=RULES.filter(r=>r.a!==i.id&&r.b!==i.id);ITEMS.forEach(x=>{if(x.innerId===i.id)delete x.innerId;if(x.innerIds)x.innerIds=x.innerIds.filter(y=>y!==i.id)});
+  RULES=RULES.filter(r=>r.a!==i.id&&r.b!==i.id);ITEMS.forEach(x=>{if(x.innerId===i.id)delete x.innerId;if(x.innerIds)x.innerIds=x.innerIds.filter(y=>y!==i.id);if(x.layers)x.layers=x.layers.filter(l=>l.id!==i.id)});
   await saveItems();saveMisc();$("dlgItem").close();render();
 };
 
@@ -974,7 +982,7 @@ $("cropOk").onclick=async()=>{
     $("cropOk").textContent="整えています…";
     if($("cropClean").checked){try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}}
     const raw=await shrink(cropUrl,560);
-    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,inners:first?src.inners:[],replaceId:first?src.replaceId:undefined});
+    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,layers:first?src.layers:[],replaceId:first?src.replaceId:undefined});
   }
   $("cropOk").textContent="この範囲で切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
@@ -1019,14 +1027,17 @@ async function addBulkFiles(fs){
 }
 let UID=0;
 function chkList(box,opts,sel){box.innerHTML=opts.length?"":'<span class="none">選べるトップスがまだありません</span>';
-  opts.forEach(o=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.value=o[0];c.checked=sel.includes(o[0]);l.appendChild(c);l.appendChild(document.createTextNode(o[1]));box.appendChild(l)})}
-const chkVals=box=>[...box.querySelectorAll("input:checked")].map(c=>c.value);
+  opts.forEach(o=>{const cur=sel.find(l=>l.id===o[0]),l=document.createElement("label"),c=document.createElement("input"),p=document.createElement("select");
+    c.type="checkbox";c.value=o[0];c.checked=!!cur;p.className="pos";p.innerHTML='<option value="under">この服の下に着る</option><option value="over">この服の上に着る</option>';p.value=cur&&cur.pos==="over"?"over":"under";p.disabled=!cur;
+    c.onchange=()=>{p.disabled=!c.checked};
+    const t=document.createElement("span");t.className="nm";t.textContent=o[1];l.appendChild(c);l.appendChild(t);l.appendChild(p);box.appendChild(l)})}
+const chkVals=box=>[...box.querySelectorAll("label")].filter(l=>l.querySelector("input").checked).map(l=>({id:l.querySelector("input").value,pos:l.querySelector("select").value}));
 function refreshInners(){
   BULK.forEach((b,idx)=>{if(!b.el)return;const box=b.el.querySelector(".bi");if(!box)return;
     const opts=[];
     ITEMS.filter(x=>x.cat==="top"&&x.id!==b.replaceId).forEach(x=>opts.push([x.id,x.name+"（登録済み）"]));
     BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,(o.name.trim()||(n+1)+"枚目の写真")+"（今回登録）"])});
-    const cur=(b.inners||[]).filter(v=>opts.some(o=>o[0]===v));b.inners=cur;chkList(box,opts,cur);
+    const cur=(b.layers||[]).filter(l=>opts.some(o=>o[0]===l.id));b.layers=cur;chkList(box,opts,cur);
     b.el.querySelector(".binner").style.display=b.cat==="top"?"":"none"});
 }
 function renderBulk(){
@@ -1039,13 +1050,13 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ：ー（選ばない）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div class="binner"><span class="bil"><b>重ね着の設定（任意）</b><br>カーディガンなど、下に別のトップスを着ることがあるときは、その服にチェックを付けてね（複数OK）。</span><div class="bi chk"></div></div>'+
+      '<div class="binner"><span class="bil"><b>一緒に着ることがあるトップス（任意）</b><br>カーディガンなど、別のトップスと重ねて着ることがあるときは、その服にチェックを付けて、この服の「上」か「下」かを選んでね（複数OK）。</span><div class="bi chk"></div></div>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
       '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bn").onchange=()=>refreshInners();
-    r.querySelector(".bi").onchange=()=>{b.inners=chkVals(r.querySelector(".bi"))};
+    r.querySelector(".bi").onchange=()=>{b.layers=chkVals(r.querySelector(".bi"))};
     r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
     r.querySelector(".bc").onchange=e=>{b.cat=e.target.value;vis();refreshInners()};
     r.querySelector(".bw").onchange=e=>b.warm=e.target.value;
@@ -1086,8 +1097,8 @@ async function doSave(){
   BULK.forEach((b,k)=>{
     const old=b.replaceId?byId(b.replaceId):null;
     const it=old?{...old}:{id:b._id};
-    if(old){["cut","iw","ih","bg","warm","sub","pcOK","rainNG","innerId","innerIds"].forEach(x=>delete it[x])}
-    if(b.cat==="top"&&b.inners&&b.inners.length){const ids=b.inners.map(v=>{if(v.startsWith("b:")){const t=BULK.find(x=>x.uid===v.slice(2));return t?t._id:""}return v}).filter(v=>v&&v!==it.id&&(byId(v)||BULK.some(x=>x._id===v)));if(ids.length)it.innerIds=ids}
+    if(old){["cut","iw","ih","bg","warm","sub","pcOK","rainNG","innerId","innerIds","layers"].forEach(x=>delete it[x])}
+    if(b.cat==="top"&&b.layers&&b.layers.length){const L=b.layers.map(l=>{let v=l.id;if(v.startsWith("b:")){const t=BULK.find(x=>x.uid===v.slice(2));v=t?t._id:""}return{id:v,pos:l.pos}}).filter(l=>l.id&&l.id!==it.id&&(byId(l.id)||BULK.some(x=>x._id===l.id)));if(L.length)it.layers=L}
     it.name=b.name.trim()||CATS[b.cat]+"（名前なし）";it.cat=b.cat;it.brand=b.brand.trim();it.photo=b.photo;
     if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}else if(b.bg)it.bg=b.bg
     if(["top","onepiece"].includes(b.cat)&&b.warm)it.warm=+b.warm;
