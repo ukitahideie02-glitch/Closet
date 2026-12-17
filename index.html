@@ -139,7 +139,9 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .chk{display:grid;gap:4px;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
 .chk label{display:flex;gap:6px;align-items:center;font-size:13px}
 .chk .none{font-size:12px;color:var(--mute)}
-.brow .binner{display:grid;gap:3px;min-width:0}
+.brow .binner{display:grid;gap:4px;min-width:0}
+.brow .bil{font-size:12px;color:var(--mute);line-height:1.5}
+.brow .bil b{color:var(--ink)}
 .brow .bgb{display:flex;gap:6px;flex-wrap:wrap}
 .brow .bgn{font-size:12px;color:var(--mute);margin:0}
 .btn.small.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
@@ -231,7 +233,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：13
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：14
   </footer>
 </div>
 
@@ -1037,7 +1039,7 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ：ー（選ばない）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div class="binner"><span class="bgn">カーディガンなど、中に別のトップスを着るとき：中に着るトップス（複数選べます・任意）</span><div class="bi chk"></div></div>'+
+      '<div class="binner"><span class="bil"><b>重ね着の設定（任意）</b><br>カーディガンなど、下に別のトップスを着ることがあるときは、その服にチェックを付けてね（複数OK）。</span><div class="bi chk"></div></div>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
       '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
