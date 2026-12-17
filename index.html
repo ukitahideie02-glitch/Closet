@@ -136,6 +136,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .brow input[type=text],.brow select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;width:100%;font-size:13px}
 .brow .two{display:grid;grid-template-columns:1fr 1.4fr;gap:6px}
 .brow .opts{display:flex;gap:8px 12px;flex-wrap:wrap;font-size:12px;align-items:center}
+.brow .binner{display:grid;gap:3px;min-width:0}
 .brow .bgb{display:flex;gap:6px;flex-wrap:wrap}
 .brow .bgn{font-size:12px;color:var(--mute);margin:0}
 .btn.small.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
@@ -227,7 +228,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：10
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：11
   </footer>
 </div>
 
@@ -248,7 +249,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <label class="f" id="rowColor"><span>色（ルールで使います）</span><select id="fColor"></select></label>
   <label class="f" id="rowWarm"><span>暖かさ</span><select id="fWarm"></select></label>
   <label class="f" id="rowSub"><span>傘の種類</span><select id="fSub"></select></label>
-  <label class="f" id="rowInner"><span>下に着ることがあるトップス（任意）</span><select id="fInner"></select></label>
+  <label class="f" id="rowInner"><span>下に着ることがあるトップス（任意）<small style="display:block;color:var(--mute);font-weight:400">カーディガンなど、別のトップスと重ねて着る服に設定します。ボードに「下に〇〇を着る」ボタンが出ます。</small></span><select id="fInner"></select></label>
   <label class="f inline" id="rowRain"><input type="checkbox" id="fRain"><span>雨の日は避けたい</span></label>
   <label class="f inline" id="rowPc"><input type="checkbox" id="fPc"><span>PCが入る</span></label>
   <label class="f inline" id="rowNeck"><input type="checkbox" id="fNeck"><span>これを着る日はネックレスを付けない</span></label>
@@ -809,7 +810,7 @@ async function editSource(){
 $("itemCrop").onclick=async()=>{
   const src=await editSource();if(!src){toast("先に写真を選んでね");return}
   const old=editing?byId(editing):null;
-  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),replaceId:old?old.id:undefined}];
+  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),inner:$("fInner").value||"",replaceId:old?old.id:undefined}];
   $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
 };
 $("itemSplit").onclick=async()=>{
@@ -817,7 +818,7 @@ $("itemSplit").onclick=async()=>{
   try{const src=await editSource();if(!src){toast("先に写真を選んでね");$("itemSplit").disabled=false;return}
     const rows=await autoSplit(src,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
-    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
+    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,inner:$("fInner").value||"",name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
   }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね。"}
   $("itemSplit").disabled=false;
@@ -967,7 +968,7 @@ $("cropOk").onclick=async()=>{
     $("cropOk").textContent="整えています…";
     if($("cropClean").checked){try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}}
     const raw=await shrink(cropUrl,560);
-    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,replaceId:first?src.replaceId:undefined});
+    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,inner:first?src.inner:"",replaceId:first?src.replaceId:undefined});
   }
   $("cropOk").textContent="この範囲で切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
@@ -1010,6 +1011,16 @@ async function addBulkFiles(fs){
   if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
   renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
 }
+let UID=0;
+function refreshInners(){
+  BULK.forEach((b,idx)=>{if(!b.el)return;const sel=b.el.querySelector(".bi");if(!sel)return;
+    const opts=[["","なし"]];
+    ITEMS.filter(x=>x.cat==="top"&&x.id!==b.replaceId).forEach(x=>opts.push([x.id,x.name+"（登録済み）"]));
+    BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,(o.name.trim()||(n+1)+"枚目の写真")+"（今回登録）"])});
+    const cur=b.inner||"";sel.innerHTML=opts.map(o=>'<option value="'+esc(o[0])+'"'+(o[0]===cur?" selected":"")+'>'+esc(o[1])+'</option>').join("");
+    if(!opts.some(o=>o[0]===cur)){b.inner="";sel.value=""}
+    b.el.querySelector(".binner").style.display=b.cat==="top"?"":"none"});
+}
 function renderBulk(){
   const box=$("bulkRows");box.innerHTML="";
   BULK.forEach((b,idx)=>{
@@ -1020,12 +1031,15 @@ function renderBulk(){
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
       '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
+      '<label class="binner"><span class="bgn">カーディガンなど、中に別のトップスを着るとき：中に着るトップス（任意）</span><select class="bi"></select></label>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
       '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
-    const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
+    const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
+    r.querySelector(".bn").onchange=()=>refreshInners();
+    r.querySelector(".bi").onchange=e=>b.inner=e.target.value;
     r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
-    r.querySelector(".bc").onchange=e=>{b.cat=e.target.value;vis()};
+    r.querySelector(".bc").onchange=e=>{b.cat=e.target.value;vis();refreshInners()};
     r.querySelector(".bw").onchange=e=>b.warm=e.target.value;
     r.querySelector(".bs").onchange=e=>b.sub=e.target.value;
     r.querySelector(".bp").onchange=e=>b.pc=e.target.checked;
@@ -1046,9 +1060,10 @@ function renderBulk(){
       }catch(err){toast("うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね");r.classList.remove("busy")}
       $("bulkStatus").textContent=""};
     r.querySelector(".bx").onclick=()=>{BULK.splice(idx,1);if(!BULK.length){$("dlgBulk").close();return}renderBulk()};
+    if(!b.uid)b.uid="u"+(++UID);
     b.el=r;if(b.pending)r.classList.add("busy");vis();box.appendChild(r);
   });
-  updateSave();
+  refreshInners();updateSave();
 }
 $("bulkMore").onclick=()=>$("bulkfile").click();
 $("bulkSkip").onclick=()=>{BULK.forEach(b=>{if(b.pending&&isCut(b.mode)&&b!==BULK.find(x=>x.pending)){b.mode="38"}});renderBulk();toast("残りの写真は、背景を白くする方法に切り替えました")};
@@ -1059,10 +1074,12 @@ $("bulkSave").onclick=async()=>{
 };
 async function doSave(){
   const n=BULK.length;if(!n)return;
+  BULK.forEach((b,k)=>{const o=b.replaceId?byId(b.replaceId):null;b._id=o?o.id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k});
   BULK.forEach((b,k)=>{
     const old=b.replaceId?byId(b.replaceId):null;
-    const it=old?{...old}:{id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k};
-    if(old){["cut","iw","ih","bg","warm","sub","pcOK","rainNG"].forEach(x=>delete it[x])}
+    const it=old?{...old}:{id:b._id};
+    if(old){["cut","iw","ih","bg","warm","sub","pcOK","rainNG","innerId"].forEach(x=>delete it[x])}
+    if(b.cat==="top"&&b.inner){let v=b.inner;if(v.startsWith("b:")){const t=BULK.find(x=>x.uid===v.slice(2));v=t?t._id:""}if(v&&v!==it.id)it.innerId=v}
     it.name=b.name.trim()||CATS[b.cat]+"（名前なし）";it.cat=b.cat;it.brand=b.brand.trim();it.photo=b.photo;
     if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}else if(b.bg)it.bg=b.bg
     if(["top","onepiece"].includes(b.cat)&&b.warm)it.warm=+b.warm;
