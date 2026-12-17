@@ -237,7 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：18
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：19
   </footer>
 </div>
 
@@ -397,6 +397,7 @@ function applyTo(o,id){
   if(i.cat==="top"){const t=byId(n.top);if(!t||!innersOf(t).includes(n.inner))n.inner=null;if(!t||!oversOf(t).includes(n.over))n.over=null}
   return n;
 }
+const lbl=x=>x.name+(x.brand?"（"+x.brand+"）":"");
 const layersOf=t=>{if(!t)return[];const L=t.layers?t.layers.slice():[];(t.innerIds||(t.innerId?[t.innerId]:[])).forEach(id=>{if(!L.some(l=>l.id===id))L.push({id,pos:"under"})});return L.filter(l=>byId(l.id))};
 const innersOf=t=>layersOf(t).filter(l=>l.pos!=="over").map(l=>l.id);
 const oversOf=t=>layersOf(t).filter(l=>l.pos==="over").map(l=>l.id);
@@ -417,9 +418,9 @@ function check(o){
   return out;
 }
 function ruleText(r){
-  const a=byId(r.a),an=a?a.name:"（削除されたアイテム）";
-  if(r.t==="ng"){const b=byId(r.b);return an+" × "+(b?b.name:"（削除されたアイテム）")}
-  if(r.t==="only")return an+" に合わせる"+CATS[r.cat]+"は："+((r.ids||[]).map(i=>byId(i)).filter(Boolean).map(x=>x.name).join("・")||"（なし）")+" だけ";
+  const a=byId(r.a),an=a?lbl(a):"（削除されたアイテム）";
+  if(r.t==="ng"){const b=byId(r.b);return an+" × "+(b?lbl(b):"（削除されたアイテム）")}
+  if(r.t==="only")return an+" に合わせる"+CATS[r.cat]+"は："+((r.ids||[]).map(i=>byId(i)).filter(Boolean).map(lbl).join("・")||"（なし）")+" だけ";
   return an+" に"+r.color+"の"+CATS[r.cat]+"は合わせない";
 }
 
@@ -807,7 +808,7 @@ function openItem(id,cat){
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
   fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);$("fWarm").options[0].textContent="ー（選ばない）";
   fillSelect($("fSub"),UMB.map(u=>[u,u]));
-  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),i?layersOf(i):[]);ngSel=id?ngOf(id):[];
+  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,lbl(x)]),i?layersOf(i):[]);ngSel=id?ngOf(id):[];
   $("fCat").value=i?i.cat:(cat||curTab);
   $("fName").value=i?i.name:"";$("fBrand").value=i&&i.brand||"";$("fColor").value=i&&i.color||"";$("fWarm").value=i&&i.warm?String(i.warm):"";
   $("fSub").value=i&&i.sub||UMB[0];
@@ -881,8 +882,8 @@ $("itemDel").onclick=async()=>{
 };
 
 /* ---------- rule dialog ---------- */
-function itemOpts(){return ORDER.flatMap(k=>{const l=ITEMS.filter(i=>i.cat===k);return l.length?[`<optgroup label="${CATS[k]}">`+l.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")+"</optgroup>"]:[]}).join("")}
-function onlyIds(){const c=$("rOCat").value;$("rOIds").innerHTML=ITEMS.filter(i=>i.cat===c).map(i=>`<label class="f inline" style="margin:0"><input type="checkbox" value="${esc(i.id)}"><span>${esc(i.name)}</span></label>`).join("")||'<span class="empty">この種類のアイテムがまだありません</span>'}
+function itemOpts(){return ORDER.flatMap(k=>{const l=ITEMS.filter(i=>i.cat===k);return l.length?[`<optgroup label="${CATS[k]}">`+l.map(i=>`<option value="${esc(i.id)}">${esc(lbl(i))}</option>`).join("")+"</optgroup>"]:[]}).join("")}
+function onlyIds(){const c=$("rOCat").value;$("rOIds").innerHTML=ITEMS.filter(i=>i.cat===c).map(i=>`<label class="f inline" style="margin:0"><input type="checkbox" value="${esc(i.id)}"><span>${esc(lbl(i))}</span></label>`).join("")||'<span class="empty">この種類のアイテムがまだありません</span>'}
 function ruleType(){const t=$("rType").value;$("rowB").hidden=t!=="ng";$("rowOnly").hidden=t!=="only";$("rowColorRule").hidden=t!=="color"}
 $("addrule").onclick=()=>{
   if(ITEMS.length<1){toast("先に服を登録してね");return}
@@ -1041,6 +1042,7 @@ async function addBulkFiles(fs){
   renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
 }
 let UID=0;
+const bl=(o,n)=>(o.name.trim()||(n+1)+"枚目の写真")+(o.brand&&o.brand.trim()?"（"+o.brand.trim()+"）":"");
 function chkList(box,opts,sel){box.innerHTML=opts.length?"":'<span class="none">選べるトップスがまだありません</span>';
   opts.forEach(o=>{const cur=sel.find(l=>l.id===o[0]),l=document.createElement("label"),c=document.createElement("input"),p=document.createElement("select");
     c.type="checkbox";c.value=o[0];c.checked=!!cur;p.className="pos";p.innerHTML='<option value="under">この服の下に着る</option><option value="over">この服の上に着る</option>';p.value=cur&&cur.pos==="over"?"over":"under";p.disabled=!cur;
@@ -1054,18 +1056,18 @@ const ngIds=box=>[...box.querySelectorAll("input:checked")].map(c=>c.value);
 const ngOf=id=>RULES.filter(r=>r.t==="ng"&&(r.a===id||r.b===id)).map(r=>r.a===id?r.b:r.a).filter(x=>byId(x));
 const NGREL={top:["bottom","onepiece","shoes","bag","necklace"],bottom:["top","shoes","bag","necklace"],onepiece:["top","shoes","bag","necklace"],shoes:["top","bottom","onepiece","bag"],bag:["top","bottom","onepiece","shoes"],necklace:["top","onepiece","bottom"],umbrella:["top","bottom","onepiece","shoes","bag"]};
 const NGTXT={top:"このトップスと合わせないボトムス・靴などにチェックを付けてね。",bottom:"このボトムスと合わせないトップス・靴などにチェックを付けてね。",onepiece:"このワンピースと合わせない靴・バッグなどにチェックを付けてね。",shoes:"この靴を履かない、トップス・ボトムス・ワンピースにチェックを付けてね。",bag:"このバッグと合わせない服・靴にチェックを付けてね。",necklace:"このネックレスと合わせない服にチェックを付けてね。",umbrella:"この傘と合わせない服・靴にチェックを付けてね。"};
-const ngGroups=(self,cat)=>(NGREL[cat]||ORDER).map(k=>[CATS[k],ITEMS.filter(x=>x.cat===k&&x.id!==self).map(x=>[x.id,x.name])]);
+const ngGroups=(self,cat)=>(NGREL[cat]||ORDER).map(k=>[CATS[k],ITEMS.filter(x=>x.cat===k&&x.id!==self).map(x=>[x.id,lbl(x)])]);
 function ngRemove(id,keep){RULES=RULES.filter(r=>!(r.t==="ng"&&(r.a===id||r.b===id)&&!keep.includes(r.a===id?r.b:r.a)))}
 function ngAdd(id,ids){ids.forEach(o=>{if(o&&o!==id&&byId(o)&&!RULES.some(r=>r.t==="ng"&&((r.a===id&&r.b===o)||(r.a===o&&r.b===id))))RULES.push({t:"ng",a:id,b:o})})}
 const chkVals=box=>[...box.querySelectorAll("label")].filter(l=>l.querySelector("input").checked).map(l=>({id:l.querySelector("input").value,pos:l.querySelector("select").value}));
 function refreshInners(){
   BULK.forEach((b,idx)=>{if(!b.el)return;const box=b.el.querySelector(".bi");if(!box)return;
     const opts=[];
-    ITEMS.filter(x=>x.cat==="top"&&x.id!==b.replaceId).forEach(x=>opts.push([x.id,x.name+"（登録済み）"]));
-    BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,(o.name.trim()||(n+1)+"枚目の写真")+"（今回登録）"])});
+    ITEMS.filter(x=>x.cat==="top"&&x.id!==b.replaceId).forEach(x=>opts.push([x.id,lbl(x)]));
+    BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,bl(o,n)+"・今回登録"])});
     const cur=(b.layers||[]).filter(l=>opts.some(o=>o[0]===l.id));b.layers=cur;chkList(box,opts,cur);
     b.el.querySelector(".binner").style.display=b.cat==="top"?"":"none";
-    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId,b.cat);const mine=BULK.filter(o=>o!==b&&o.uid).map(o=>["b:"+o.uid,(o.name.trim()||(BULK.indexOf(o)+1)+"枚目の写真")]);groups.push(["今回まとめて登録する服",mine]);
+    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId,b.cat);const mine=BULK.filter(o=>o!==b&&o.uid).map(o=>["b:"+o.uid,bl(o,BULK.indexOf(o))]);groups.push(["今回まとめて登録する服",mine]);
       const cur=(b.ng||[]).filter(v=>v.startsWith("b:")?BULK.some(o=>"b:"+o.uid===v):!!byId(v));b.ng=cur;ngList(nl,groups,cur);const nt=b.el.querySelector(".bngt");if(nt)nt.textContent=NGTXT[b.cat]||""}});
 }
 function renderBulk(){
