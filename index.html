@@ -247,7 +247,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：21
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：22
   </footer>
 </div>
 
@@ -322,11 +322,11 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- 管理 -->
 <dialog id="dlgManage" style="width:min(560px,96vw)">
   <h3>選んだ服の管理</h3>
+  <div class="mgh">登録した服を編集する（タップで開きます）</div>
+  <div id="mgItems"></div>
   <div class="mgh">組み合わせルール（合わせない組み合わせの削除・追加）</div>
   <ul class="rules" id="rules"></ul>
   <div><button class="btn small" id="addrule" type="button">＋ ルールを追加</button></div>
-  <div class="mgh">登録した服を編集する（タップで開きます）</div>
-  <div id="mgItems"></div>
   <div class="row"><button class="btn primary" id="mgClose" type="button">閉じる</button></div>
 </dialog>
 <!-- ルール -->
@@ -531,6 +531,7 @@ function renderGrid(){
     const c=document.createElement("div");c.className="card";c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-pressed",String(outfit[i.cat]===i.id));
     const bad=outfit[i.cat]===i.id?[]:check(applyTo(outfit,i.id)).filter(v=>v.ids.includes(i.id));
     c.innerHTML=`<span class="ph">${i.photo?`<img src="${i.photo}" alt="">`:""}</span><span class="nm">${esc(i.name)}</span>`+(bad.length?'<span class="flag">合わない</span>':(i.cat==="top"&&recent(i.id)?'<span class="flag rest">お休み中</span>':""));
+    const e=document.createElement("button");e.type="button";e.className="ed";e.textContent="✎";e.title="編集";e.setAttribute("aria-label",i.name+"を編集");e.onclick=ev=>{ev.stopPropagation();openItem(i.id)};c.appendChild(e);
     c.onclick=()=>toggle(i.id);c.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle(i.id)}};
     el.appendChild(c);
   });
