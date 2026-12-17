@@ -159,7 +159,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <details class="how" id="how">
     <summary>はじめかた（3ステップ）</summary>
     <ol>
-      <li>「写真をまとめて追加」で、服の写真を一度に何枚か選ぶ。名前と種類、暖かさ（1〜5）を入れていくだけ。1点ずつ追加もできる。</li>
+      <li>「写真をまとめて追加」で、服の写真を一度に何枚か選ぶ。名前と種類を入れていくだけ（暖かさ1〜5は、選ばなくてもOK）。1点ずつ追加もできる。</li>
       <li>「組み合わせルール」で、合わせたくない組み合わせを追加する（なくてもOK）。</li>
       <li>「おまかせコーデ」を押すと、今日の天気・授業や予定に合わせて組んでくれる。着ると決めたら「今日これを着る」を押すと、そのトップスは5日間おまかせに出ない。</li>
     </ol>
@@ -228,7 +228,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：11
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：12
   </footer>
 </div>
 
@@ -264,7 +264,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
   <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたいときは「背景を白くする」、服だけを切り抜きたいときは「切り抜く」を押してね。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
-  <div class="guide"><b>暖かさの目安</b><br>
+  <div class="guide"><b>暖かさの目安</b>（選ばない「ー」のままでもOK。その服は、どの気温でも候補に出ます）<br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
     3：薄め〜ふつうの長袖<br>
@@ -780,7 +780,7 @@ function openItem(id,cat){
   $("itemTitle").textContent=i?"服を編集":"服を登録";
   fillSelect($("fCat"),ORDER.map(k=>[k,CATS[k]]));
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
-  fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);
+  fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);$("fWarm").options[0].textContent="ー（選ばない）";
   fillSelect($("fSub"),UMB.map(u=>[u,u]));
   fillSelect($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),true);
   $("fCat").value=i?i.cat:(cat||curTab);
@@ -1029,7 +1029,7 @@ function renderBulk(){
       '<input type="text" class="bn" placeholder="名前（例：白のニット）" value="'+esc(b.name)+'">'+
       '<input type="text" class="bb" placeholder="ブランド（任意）" value="'+esc(b.brand)+'">'+
       '<div class="two"><select class="bc">'+ORDER.map(k=>'<option value="'+k+'"'+(k===b.cat?" selected":"")+'>'+CATS[k]+'</option>').join("")+'</select>'+
-      '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
+      '<select class="bw"><option value="">暖かさ：ー（選ばない）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
       '<label class="binner"><span class="bgn">カーディガンなど、中に別のトップスを着るとき：中に着るトップス（任意）</span><select class="bi"></select></label>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
