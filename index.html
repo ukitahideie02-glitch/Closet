@@ -237,7 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：17
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：18
   </footer>
 </div>
 
@@ -259,7 +259,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <label class="f" id="rowWarm"><span>暖かさ</span><select id="fWarm"></select></label>
   <label class="f" id="rowSub"><span>傘の種類</span><select id="fSub"></select></label>
   <div class="f" id="rowInner"><span>一緒に着ることがあるトップス（任意）<small style="display:block;color:var(--mute);font-weight:400">カーディガンなど、別のトップスと重ねて着る服に設定します。チェックを付けた服ごとに、この服の「上」に着るか「下」に着るかを選べます。ボードに「上に〇〇を着る」「下に〇〇を着る」ボタンが出ます。</small></span><div id="fInner" class="chk"></div></div>
-  <div class="f" id="rowNg"><span>この服と合わせない服（任意）<small style="display:block;color:var(--mute);font-weight:400">チェックを付けた服とは、おまかせコーデで一緒に組みません（ボードで選んだときは「合わせない」と注意が出ます）。「組み合わせルール」にも入ります。</small></span><div id="fNg" class="chk"></div></div>
+  <div class="f" id="rowNg"><span>この服と合わせない服（任意）<small id="ngNote" style="display:block;color:var(--mute);font-weight:400"></small><small style="display:block;color:var(--mute);font-weight:400">チェックを付けた服とは、おまかせコーデで一緒に組みません（ボードで選んだときは注意が出ます）。「組み合わせルール」にも入ります。</small></span><div id="fNg" class="chk"></div></div>
   <label class="f inline" id="rowRain"><input type="checkbox" id="fRain"><span>雨の日は避けたい</span></label>
   <label class="f inline" id="rowPc"><input type="checkbox" id="fPc"><span>PCが入る</span></label>
   <label class="f inline" id="rowNeck"><input type="checkbox" id="fNeck"><span>これを着る日はネックレスを付けない</span></label>
@@ -807,15 +807,18 @@ function openItem(id,cat){
   fillSelect($("fColor"),COLORS.map(c=>[c,c]),true);
   fillSelect($("fWarm"),WARM.map((w,k)=>[String(k+1),w]),true);$("fWarm").options[0].textContent="ー（選ばない）";
   fillSelect($("fSub"),UMB.map(u=>[u,u]));
-  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),i?layersOf(i):[]);ngList($("fNg"),ngGroups(id),id?ngOf(id):[]);
+  chkList($("fInner"),ITEMS.filter(x=>x.cat==="top"&&x.id!==id).map(x=>[x.id,x.name]),i?layersOf(i):[]);ngSel=id?ngOf(id):[];
   $("fCat").value=i?i.cat:(cat||curTab);
   $("fName").value=i?i.name:"";$("fBrand").value=i&&i.brand||"";$("fColor").value=i&&i.color||"";$("fWarm").value=i&&i.warm?String(i.warm):"";
   $("fSub").value=i&&i.sub||UMB[0];
   $("fRain").checked=!!(i&&i.rainNG);$("fPc").checked=!!(i&&i.pcOK);$("fNeck").checked=!!(i&&i.noNeck);
   $("photo").value="";setPrev(i&&i.photo);$("itemDel").hidden=!i;$("rowSplit").hidden=!(i&&i.photo);
-  updateFields();$("dlgItem").showModal();
+  renderNg();updateFields();$("dlgItem").showModal();
 }
-$("fCat").onchange=updateFields;
+let ngSel=[];
+function renderNg(){const cat=$("fCat").value||curTab;$("ngNote").textContent=NGTXT[cat]||"";ngList($("fNg"),ngGroups(editing,cat),ngSel)}
+$("fNg").onchange=()=>{const shown=[...$("fNg").querySelectorAll("input")].map(c=>c.value);ngSel=ngSel.filter(v=>!shown.includes(v)).concat(ngIds($("fNg")))};
+$("fCat").onchange=()=>{updateFields();renderNg()};
 async function applyBg(){
   if(!pendingRaw)return;const my=++applyBg.n;$("prev").textContent="処理中…";cutStatus=m=>{$("prev").textContent=m.slice(0,10)+"…"};
   const r=await processPhoto(pendingRaw,$("fBg").value);if(my!==applyBg.n)return;pendingPhoto=r.photo;pendingMeta={cut:r.cut,iw:r.iw,ih:r.ih,bg:r.bg};setPrev(pendingPhoto);
@@ -835,7 +838,7 @@ async function editSource(){
 $("itemCrop").onclick=async()=>{
   const src=await editSource();if(!src){toast("先に写真を選んでね");return}
   const old=editing?byId(editing):null;
-  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),layers:chkVals($("fInner")),ng:ngIds($("fNg")),replaceId:old?old.id:undefined}];
+  BULK=[{big:src,raw:pendingRaw||src,mode:"0",pending:false,temp:true,photo:pendingRaw||src,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:old&&old.warm?old.warm:"",sub:(old&&old.sub)||UMB[0],pc:!!(old&&old.pcOK),rain:!!(old&&old.rainNG),layers:chkVals($("fInner")),ng:ngSel.slice(),replaceId:old?old.id:undefined}];
   $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
 };
 $("itemSplit").onclick=async()=>{
@@ -843,7 +846,7 @@ $("itemSplit").onclick=async()=>{
   try{const src=await editSource();if(!src){toast("先に写真を選んでね");$("itemSplit").disabled=false;return}
     const rows=await autoSplit(src,$("fCat").value||curTab,m=>{$("splitMsg").textContent=m});
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
-    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,layers:chkVals($("fInner")),ng:ngIds($("fNg")),name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
+    const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,layers:chkVals($("fInner")),ng:ngSel.slice(),name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
   }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね。"}
   $("itemSplit").disabled=false;
@@ -867,7 +870,7 @@ $("itemSave").onclick=async()=>{
   if(cat==="bag"&&$("fPc").checked)it.pcOK=true;
   if(!$("rowNeck").hidden&&$("fNeck").checked)it.noNeck=true;
   if(old){ITEMS[ITEMS.indexOf(old)]=it;if(old.cat!==cat)for(const k in outfit)if(outfit[k]===old.id)outfit[k]=null}else ITEMS.push(it);
-  {const ng=ngIds($("fNg"));ngRemove(it.id,ng);ngAdd(it.id,ng);saveMisc()}
+  {const ng=ngSel.slice();ngRemove(it.id,ng);ngAdd(it.id,ng);saveMisc()}
   curTab=cat;await saveItems();$("dlgItem").close();render();
 };
 $("itemDel").onclick=async()=>{
@@ -1049,7 +1052,9 @@ function ngList(box,groups,sel){box.innerHTML="";let n=0;
   if(!n)box.innerHTML='<span class="none">選べる服がまだありません</span>'}
 const ngIds=box=>[...box.querySelectorAll("input:checked")].map(c=>c.value);
 const ngOf=id=>RULES.filter(r=>r.t==="ng"&&(r.a===id||r.b===id)).map(r=>r.a===id?r.b:r.a).filter(x=>byId(x));
-const ngGroups=(self)=>ORDER.map(k=>[CATS[k],ITEMS.filter(x=>x.cat===k&&x.id!==self).map(x=>[x.id,x.name])]);
+const NGREL={top:["bottom","onepiece","shoes","bag","necklace"],bottom:["top","shoes","bag","necklace"],onepiece:["top","shoes","bag","necklace"],shoes:["top","bottom","onepiece","bag"],bag:["top","bottom","onepiece","shoes"],necklace:["top","onepiece","bottom"],umbrella:["top","bottom","onepiece","shoes","bag"]};
+const NGTXT={top:"このトップスと合わせないボトムス・靴などにチェックを付けてね。",bottom:"このボトムスと合わせないトップス・靴などにチェックを付けてね。",onepiece:"このワンピースと合わせない靴・バッグなどにチェックを付けてね。",shoes:"この靴を履かない、トップス・ボトムス・ワンピースにチェックを付けてね。",bag:"このバッグと合わせない服・靴にチェックを付けてね。",necklace:"このネックレスと合わせない服にチェックを付けてね。",umbrella:"この傘と合わせない服・靴にチェックを付けてね。"};
+const ngGroups=(self,cat)=>(NGREL[cat]||ORDER).map(k=>[CATS[k],ITEMS.filter(x=>x.cat===k&&x.id!==self).map(x=>[x.id,x.name])]);
 function ngRemove(id,keep){RULES=RULES.filter(r=>!(r.t==="ng"&&(r.a===id||r.b===id)&&!keep.includes(r.a===id?r.b:r.a)))}
 function ngAdd(id,ids){ids.forEach(o=>{if(o&&o!==id&&byId(o)&&!RULES.some(r=>r.t==="ng"&&((r.a===id&&r.b===o)||(r.a===o&&r.b===id))))RULES.push({t:"ng",a:id,b:o})})}
 const chkVals=box=>[...box.querySelectorAll("label")].filter(l=>l.querySelector("input").checked).map(l=>({id:l.querySelector("input").value,pos:l.querySelector("select").value}));
@@ -1060,8 +1065,8 @@ function refreshInners(){
     BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,(o.name.trim()||(n+1)+"枚目の写真")+"（今回登録）"])});
     const cur=(b.layers||[]).filter(l=>opts.some(o=>o[0]===l.id));b.layers=cur;chkList(box,opts,cur);
     b.el.querySelector(".binner").style.display=b.cat==="top"?"":"none";
-    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId);const mine=BULK.filter(o=>o!==b&&o.uid).map(o=>["b:"+o.uid,(o.name.trim()||(BULK.indexOf(o)+1)+"枚目の写真")]);groups.push(["今回まとめて登録する服",mine]);
-      const all=groups.flatMap(g=>g[1].map(x=>x[0]));const cur=(b.ng||[]).filter(v=>all.includes(v));b.ng=cur;ngList(nl,groups,cur)}});
+    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId,b.cat);const mine=BULK.filter(o=>o!==b&&o.uid).map(o=>["b:"+o.uid,(o.name.trim()||(BULK.indexOf(o)+1)+"枚目の写真")]);groups.push(["今回まとめて登録する服",mine]);
+      const cur=(b.ng||[]).filter(v=>v.startsWith("b:")?BULK.some(o=>"b:"+o.uid===v):!!byId(v));b.ng=cur;ngList(nl,groups,cur);const nt=b.el.querySelector(".bngt");if(nt)nt.textContent=NGTXT[b.cat]||""}});
 }
 function renderBulk(){
   const box=$("bulkRows");box.innerHTML="";
@@ -1074,14 +1079,14 @@ function renderBulk(){
       '<select class="bw"><option value="">暖かさ：ー（選ばない）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
       '<div class="binner"><span class="bil"><b>一緒に着ることがあるトップス（任意）</b><br>カーディガンなど、別のトップスと重ねて着ることがあるときは、その服にチェックを付けて、この服の「上」か「下」かを選んでね（複数OK）。</span><div class="bi chk"></div></div>'+
-      '<div class="bng"><span class="bil"><b>この服と合わせない服（任意）</b><br>チェックを付けた服とは、おまかせコーデで一緒に組みません。</span><div class="bnl chk"></div></div>'+
+      '<div class="bng"><span class="bil"><b>この服と合わせない服（任意）</b><br><span class="bngt"></span> チェックを付けた服とは、おまかせコーデで一緒に組みません。</span><div class="bnl chk"></div></div>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
       '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bn").onchange=()=>refreshInners();
     r.querySelector(".bi").onchange=()=>{b.layers=chkVals(r.querySelector(".bi"))};
-    r.querySelector(".bnl").onchange=()=>{b.ng=ngIds(r.querySelector(".bnl"))};
+    r.querySelector(".bnl").onchange=()=>{const bx=r.querySelector(".bnl"),shown=[...bx.querySelectorAll("input")].map(c=>c.value);b.ng=(b.ng||[]).filter(v=>!shown.includes(v)).concat(ngIds(bx))};
     r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
     r.querySelector(".bc").onchange=e=>{b.cat=e.target.value;vis();refreshInners()};
     r.querySelector(".bw").onchange=e=>b.warm=e.target.value;
