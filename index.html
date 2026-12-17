@@ -237,7 +237,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：19
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：20
   </footer>
 </div>
 
@@ -273,7 +273,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
-  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたいときは「背景を白くする」、服だけを切り抜きたいときは「切り抜く」を押してね。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
+  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたい、服だけを切り抜きたいときは、「写真を切り抜いて調整する」の中で選べます。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
   <div class="guide"><b>暖かさの目安</b>（選ばない「ー」のままでもOK。その服は、どの気温でも候補に出ます）<br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -297,6 +297,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <div class="note">写真の上に、切り抜く範囲の枠が出ています。<b>角や辺をドラッグ</b>して大きさを、<b>枠の中をドラッグ</b>して位置を合わせてね。服が何着かあるときは「囲みを追加」で枠を増やすと、別々の服として登録できます。</div>
   <canvas id="cropCv"></canvas>
   <div class="note" id="cropList"></div>
+  <label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap">写真の背景<select id="cropBg" style="width:auto;font-size:13px"></select></label>
   <label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="cropClean" checked>枠の中に写った他の服を消して、白くする</label>
   <div class="row">
     <button class="btn small" id="cropAdd" type="button">囲みを追加</button>
@@ -949,7 +950,7 @@ $("importfile").onchange=async e=>{
 /* ---------- crop one photo into several ---------- */
 let cropIdx=-1,cropRects=[],cropImg=null,cropTmp=null,cropSel=0,cropDrag=null;
 async function openCrop(idx){cropIdx=idx;cropTmp=null;cropDrag=null;cropImg=await loadImg(BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;
-  cropRects=[{x:cv.width*.08,y:cv.height*.06,w:cv.width*.84,h:cv.height*.88}];cropSel=0;$("cropClean").checked=true;drawCrop();$("dlgCrop").showModal()}
+  cropRects=[{x:cv.width*.08,y:cv.height*.06,w:cv.width*.84,h:cv.height*.88}];cropSel=0;$("cropClean").checked=true;{const bs=$("cropBg");bs.innerHTML=[["0","そのまま枠に入れる"],["wcut","背景を白くする（AIで服だけ残す）"],["cut","服だけを切り抜く（背景なし）"],["cutfill","切り抜く（服が欠けたとき用）"]].map(o=>'<option value="'+o[0]+'">'+o[1]+"</option>").join("");const m=BULK[idx].mode;bs.value=["0","wcut","cut","cutfill"].includes(m)?m:"0"}drawCrop();$("dlgCrop").showModal()}
 function cropScale(){const cv=$("cropCv"),r=cv.getBoundingClientRect();return r.width?cv.width/r.width:1}
 function drawCrop(){
   const cv=$("cropCv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,k=cropScale();g.drawImage(cropImg,0,0);
@@ -998,7 +999,7 @@ $("cropOk").onclick=async()=>{
     $("cropOk").textContent="整えています…";
     if($("cropClean").checked){try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}}
     const raw=await shrink(cropUrl,560);
-    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,layers:first?src.layers:[],ng:first?src.ng:[],replaceId:first?src.replaceId:undefined});
+    const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:$("cropBg").value,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,layers:first?src.layers:[],ng:first?src.ng:[],replaceId:first?src.replaceId:undefined});
   }
   $("cropOk").textContent="この範囲で切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
@@ -1082,8 +1083,7 @@ function renderBulk(){
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
       '<div class="binner"><span class="bil"><b>一緒に着ることがあるトップス（任意）</b><br>カーディガンなど、別のトップスと重ねて着ることがあるときは、その服にチェックを付けて、この服の「上」か「下」かを選んでね（複数OK）。</span><div class="bi chk"></div></div>'+
       '<div class="bng"><span class="bil"><b>この服と合わせない服（任意）</b><br><span class="bngt"></span> チェックを付けた服とは、おまかせコーデで一緒に組みません。</span><div class="bnl chk"></div></div>'+
-      '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
-      '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
+            '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bn").onchange=()=>refreshInners();
@@ -1095,13 +1095,7 @@ function renderBulk(){
     r.querySelector(".bs").onchange=e=>b.sub=e.target.value;
     r.querySelector(".bp").onchange=e=>b.pc=e.target.checked;
     r.querySelector(".br").onchange=e=>b.rain=e.target.checked;
-    const bgUi=()=>{const m=b.mode;r.querySelector(".bgw").classList.toggle("on",m==="wcut"||m==="38");r.querySelector(".bgc").classList.toggle("on",m==="cut"||m==="cutfill");r.querySelector(".bgf").style.display=isCut(m)?"":"none";r.querySelector(".bgf").classList.toggle("on",m==="cutfill");
-      r.querySelector(".bgn").textContent=m==="wcut"?"AIで服だけを残して、背景を白くしています。もう一度押すと元に戻ります。":m==="38"?"背景を白くしています（かんたん版）。もう一度押すと元に戻ります。":m==="cutfill"?"服だけを切り抜いています（欠けた部分を埋めるモード）。":isCut(m)?"服だけを切り抜いています。もう一度押すと元に戻ります。":"写真をそのまま枠に入れます。"};
-    const setMode=m=>{b.mode=m;b.pending=true;r.classList.add("busy");bgUi();procAll()};
-    r.querySelector(".bgw").onclick=()=>setMode(b.mode==="wcut"||b.mode==="38"?"0":"wcut");
-    r.querySelector(".bgc").onclick=()=>setMode(isCut(b.mode)?"0":"cut");
-    r.querySelector(".bgf").onclick=()=>setMode(b.mode==="cutfill"?"cut":"cutfill");
-    bgUi();
+
     r.querySelector(".bsplit").onclick=()=>openCrop(idx);
     r.querySelector(".bauto").onclick=async()=>{
       r.classList.add("busy");$("bulkStatus").textContent="写真の中の服を探しています…";
