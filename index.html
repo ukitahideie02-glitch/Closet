@@ -26,7 +26,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 .app{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
-.head{border-bottom:1px solid var(--line);padding-bottom:12px}
+.head{border-bottom:1px solid var(--line);padding-bottom:12px;position:relative;padding-right:84px}
+.mgbtn{position:absolute;right:0;top:4px;display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 12px 6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.gridmore{margin-top:10px;text-align:center}
+.rules li .btn{white-space:nowrap;flex:none}
+.rules li span{min-width:0}
+.ngwarn{color:var(--warn);font-weight:700}
+.mgrow{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;margin:0 0 6px;cursor:pointer;text-align:left;font:inherit}
+.mgrow .th{width:40px;height:40px;border-radius:6px;overflow:hidden;background:#fff;flex:none;display:grid;place-items:center}
+.mgrow .th img{width:100%;height:100%;object-fit:contain}
+.mgrow .nm{flex:1;min-width:0;font-size:13px;line-height:1.35}
+.mgrow .ed2{color:var(--mute);font-size:12px;flex:none}
+.mgh{font-size:13px;color:var(--mute);margin:12px 0 6px}
 .head h1{font-family:var(--f-disp);font-weight:600;font-size:28px;margin:0;letter-spacing:.12em}
 .head p{margin:0;color:var(--mute);font-size:13px}
 .main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:24px;align-items:start}
@@ -163,13 +174,14 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <header class="head">
     <h1>コーデボード</h1>
     <p>手持ちの服を登録 → 天気と予定に合わせて、コーデを組む。</p>
+    <button class="mgbtn" id="openManage" type="button" aria-label="選んだ服の管理"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>管理</span></button>
   </header>
 
   <details class="how" id="how">
     <summary>はじめかた（3ステップ）</summary>
     <ol>
       <li>「写真をまとめて追加」で、服の写真を一度に何枚か選ぶ。名前と種類を入れていくだけ（暖かさ1〜5は、選ばなくてもOK）。1点ずつ追加もできる。</li>
-      <li>「組み合わせルール」で、合わせたくない組み合わせを追加する（なくてもOK）。</li>
+      <li>合わせたくない組み合わせは、服を登録するときの「この服と合わせない服」か、右上の「管理」で追加する（なくてもOK）。</li>
       <li>「おまかせコーデ」を押すと、今日の天気・授業や予定に合わせて組んでくれる。着ると決めたら「今日これを着る」を押すと、そのトップスは5日間おまかせに出ない。</li>
     </ol>
     <p class="outnote"><b>アウターについて：</b>アウターは写真を登録しません。その日の気温から、「薄手のアウター」「ダウンなど厚手のアウター」のように、<b>おすすめを文字で表示</b>します（天気の欄の「アウター」の部分）。傘も同じく、文字でおすすめします。</p>
@@ -184,6 +196,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
         <button class="btn" id="wear" type="button">今日これを着る</button>
       </div>
       <div class="note" id="wornmsg"></div>
+      <div class="note ngwarn" id="ngwarn" hidden></div>
 
       <div class="panel wx" id="wx">
         <h2>天気と予定</h2>
@@ -210,20 +223,12 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       <div class="tabs" role="tablist" id="tabs"></div>
       <p class="tabnote">アウターは登録しません。天気に合わせて、文字でおすすめします。</p>
       <div class="grid" id="grid"></div>
+      <div class="gridmore" id="gridmore"></div>
 
       <div class="panel">
         <h2>いま選んでいるもの</h2>
         <div class="worn" id="worn"></div>
         <div id="innerbar"></div>
-      </div>
-      <div class="panel">
-        <h2>組み合わせチェック</h2>
-        <ul class="checks" id="checks"></ul>
-      </div>
-      <div class="panel">
-        <h2>組み合わせルール</h2>
-        <ul class="rules" id="rules"></ul>
-        <div><button class="btn small" id="addrule" type="button">＋ ルールを追加</button></div>
       </div>
       <div class="panel">
         <h2>データの保存</h2>
@@ -236,8 +241,13 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       </div>
     </section>
   </div>
+  <section class="panel" id="checkpanel" aria-label="組み合わせチェック">
+    <h2>組み合わせチェック</h2>
+    <div class="note">いま選んでいる服が、「合わせない」ルールや天気・授業の予定に合っているかの確認です。</div>
+    <ul class="checks" id="checks"></ul>
+  </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：20
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：21
   </footer>
 </div>
 
@@ -309,6 +319,16 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   </div>
 </dialog>
 
+<!-- 管理 -->
+<dialog id="dlgManage" style="width:min(560px,96vw)">
+  <h3>選んだ服の管理</h3>
+  <div class="mgh">組み合わせルール（合わせない組み合わせの削除・追加）</div>
+  <ul class="rules" id="rules"></ul>
+  <div><button class="btn small" id="addrule" type="button">＋ ルールを追加</button></div>
+  <div class="mgh">登録した服を編集する（タップで開きます）</div>
+  <div id="mgItems"></div>
+  <div class="row"><button class="btn primary" id="mgClose" type="button">閉じる</button></div>
+</dialog>
 <!-- ルール -->
 <dialog id="dlgRule">
   <h3>ルールを追加</h3>
@@ -502,19 +522,31 @@ function renderTabs(){
   ORDER.forEach(k=>{const b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(k===curTab));
     b.innerHTML=CATS[k]+"<small>"+ITEMS.filter(i=>i.cat===k).length+"</small>";b.onclick=()=>{curTab=k;render()};el.appendChild(b)});
 }
+let gridMore={};
+const GRID_N=6;
 function renderGrid(){
-  const el=$("grid");el.innerHTML="";
-  ITEMS.filter(i=>i.cat===curTab).forEach(i=>{
+  const el=$("grid");el.innerHTML="";const all=ITEMS.filter(i=>i.cat===curTab),open=!!gridMore[curTab];
+  const vis=open?all:all.filter((i,n)=>n<GRID_N||outfit[i.cat]===i.id);
+  vis.forEach(i=>{
     const c=document.createElement("div");c.className="card";c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-pressed",String(outfit[i.cat]===i.id));
     const bad=outfit[i.cat]===i.id?[]:check(applyTo(outfit,i.id)).filter(v=>v.ids.includes(i.id));
     c.innerHTML=`<span class="ph">${i.photo?`<img src="${i.photo}" alt="">`:""}</span><span class="nm">${esc(i.name)}</span>`+(bad.length?'<span class="flag">合わない</span>':(i.cat==="top"&&recent(i.id)?'<span class="flag rest">お休み中</span>':""));
-    const e=document.createElement("button");e.type="button";e.className="ed";e.textContent="✎";e.title="編集";e.setAttribute("aria-label",i.name+"を編集");e.onclick=ev=>{ev.stopPropagation();openItem(i.id)};c.appendChild(e);
     c.onclick=()=>toggle(i.id);c.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle(i.id)}};
     el.appendChild(c);
   });
   const a=document.createElement("div");a.className="card add";a.tabIndex=0;a.setAttribute("role","button");a.innerHTML="＋<br>"+CATS[curTab]+"を追加";
   a.onclick=()=>openItem(null,curTab);a.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openItem(null,curTab)}};el.appendChild(a);
+  const gm=$("gridmore");gm.innerHTML="";
+  if(all.length>GRID_N){const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=open?"少なく表示する":"もっと見る（あと"+(all.length-vis.length)+"点）";b.onclick=()=>{gridMore[curTab]=!open;renderGrid()};if(open||all.length>vis.length)gm.appendChild(b)}
 }
+function renderMg(){
+  const box=$("mgItems");if(!box||!$("dlgManage").open)return;box.innerHTML="";
+  ORDER.forEach(k=>{const l=ITEMS.filter(i=>i.cat===k);if(!l.length)return;const h=document.createElement("div");h.className="mgh";h.textContent=CATS[k]+"（"+l.length+"）";box.appendChild(h);
+    l.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="mgrow";b.innerHTML='<span class="th">'+(i.photo?'<img src="'+i.photo+'" alt="">':"")+'</span><span class="nm">'+esc(lbl(i))+'</span><span class="ed2">編集</span>';b.onclick=()=>openItem(i.id);box.appendChild(b)})});
+  if(!ITEMS.length)box.innerHTML='<span class="empty">まだ服が登録されていません。</span>';
+}
+$("openManage").onclick=()=>{$("dlgManage").showModal();renderMg()};
+$("mgClose").onclick=()=>$("dlgManage").close();
 function renderWorn(){
   const w=$("worn");w.innerHTML="";const ids=sel(outfit);
   if(!ids.length)w.innerHTML='<span class="empty">まだ何も選んでいません。下のタブから選ぶか、「おまかせコーデ」を押してね。</span>';
@@ -531,6 +563,7 @@ function renderChecks(){
   const bg=byId(outfit.bag);if(bg&&needPC()&&!bg.pcOK)add("ng","今日は授業があるので、PCが入るバッグが安心です。");
   if(!bad.length&&sel(outfit).length)add("ok","いまの組み合わせに、ルール違反はありません");
   if(!sel(outfit).length)add("memo","アイテムを選ぶと、ここにルールのチェック結果が出ます。");
+  {const n=ul.querySelectorAll("li.ng").length,w=$("ngwarn");w.hidden=!n;w.textContent=n?"注意：合わない組み合わせがあります。ページの下の「組み合わせチェック」を見てね。":""}
 }
 function renderRules(){
   const ul=$("rules");ul.innerHTML="";
@@ -557,7 +590,7 @@ function renderWx(){
   $("carry").innerHTML="<b>持ち物</b>"+(need.length?need.map(esc).join("、"):"—");
   $("playbtn").setAttribute("aria-pressed",String(playOn));
 }
-function render(){renderStage();renderTabs();renderGrid();renderWorn();renderChecks();renderRules();renderWx()}
+function render(){renderStage();renderTabs();renderGrid();renderWorn();renderChecks();renderRules();renderWx();renderMg()}
 
 async function loadWx(){
   $("days").innerHTML='<span class="empty">天気を読み込み中…</span>';
