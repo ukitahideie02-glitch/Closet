@@ -236,7 +236,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：15
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：16
   </footer>
 </div>
 
@@ -612,7 +612,7 @@ async function whiten(src,T){
   soft.forEach(([k,t])=>{for(let j=0;j<3;j++)p[k*4+j]+=(255-p[k*4+j])*t});
   g.putImageData(d,0,0);return c.toDataURL("image/jpeg",.9);
 }
-const BGS=[["0","枠に入れる（公式画像などそのまま）"],["cut","自動で切り抜く"],["cutfill","切り抜く（服が欠けたとき用）"],["38","背景を白くする"]];
+const BGS=[["0","枠に入れる（公式画像などそのまま）"],["cut","自動で切り抜く"],["cutfill","切り抜く（服が欠けたとき用）"],["wcut","背景を白くする（AIで服だけ残す）"],["38","背景を白くする（かんたん・床や壁が無地のとき）"]];
 /* ---- in-browser cutout (ISNet via onnxruntime-web, files in ./cutout) ---- */
 let _ortP=null,_sess=null,cutStatus=()=>{};
 async function loadCutout(){
@@ -632,7 +632,7 @@ async function loadCutout(){
   _sess=await ort.InferenceSession.create(all,{executionProviders:["wasm"],graphOptimizationLevel:"all",enableCpuMemArena:false,enableMemPattern:false});
   return _sess;
 }
-const isCut=m=>m==="cut"||m==="cutfill";
+const isCut=m=>m==="cut"||m==="cutfill"||m==="wcut";
 /* fill parts of the garment that the model wrongly called background: close the silhouette, then fill only pixels that are not background-coloured */
 function fillGarmentHoles(bin,px,S){
   const n=S*S,col=[[],[],[]];
@@ -780,7 +780,16 @@ async function edgeColor(src){
   if(!R.length)return"#fff";const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
   return"rgb("+med(R)+","+med(G)+","+med(B)+")";
 }
+async function whiteCut(raw){
+  const r=await serial(()=>cutoutPhoto(raw,false)),im=await loadImg(r.photo),m=Math.round(Math.max(im.width,im.height)*.06);
+  const c=document.createElement("canvas");c.width=im.width+m*2;c.height=im.height+m*2;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,m,m);
+  return{photo:c.toDataURL("image/jpeg",.92),cut:false,iw:0,ih:0,bg:"#fff"};
+}
 async function processPhoto(raw,mode){
+  if(mode==="wcut"){
+    try{return await whiteCut(raw)}
+    catch(e){if(!cutWarned){cutWarned=true;toast("AIで処理できなかったので、かんたん版で背景を白くしました。")}mode="38"}
+  }
   if(mode==="0"){return{photo:raw,cut:false,iw:0,ih:0,bg:await edgeColor(raw)}}
   if(isCut(mode)){
     try{return await serial(()=>cutoutPhoto(raw,mode==="cutfill"))}
@@ -838,7 +847,7 @@ $("itemSplit").onclick=async()=>{
   $("itemSplit").disabled=false;
 };
 $("photo").onchange=async e=>{const all=[...e.target.files],f=all[0];if(!f)return;if(all.length>1){curTab=$("fCat").value||curTab;e.target.value="";$("dlgItem").close();await addBulkFiles(all);return}try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
-const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、枠にそのまま入れます。ブランド公式サイトの画像など、背景が無地の写真におすすめ。速いです。"};
+const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",wcut:"AIで服だけを見つけて、背景を白くします。床や壁に模様があっても大丈夫です。数秒〜数十秒かかります。",38:"写真の背景の色を調べて白くします。速いですが、床や壁に模様があるとムラが出ます。",0:"写真を加工せず、枠にそのまま入れます。ブランド公式サイトの画像など、背景が無地の写真におすすめ。速いです。"};
 function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
 $("fBg").onchange=()=>{showBgHint();applyBg()};
 setTimeout(showBgHint,0);
@@ -1063,10 +1072,10 @@ function renderBulk(){
     r.querySelector(".bs").onchange=e=>b.sub=e.target.value;
     r.querySelector(".bp").onchange=e=>b.pc=e.target.checked;
     r.querySelector(".br").onchange=e=>b.rain=e.target.checked;
-    const bgUi=()=>{const m=b.mode;r.querySelector(".bgw").classList.toggle("on",m==="38");r.querySelector(".bgc").classList.toggle("on",m==="cut"||m==="cutfill");r.querySelector(".bgf").style.display=isCut(m)?"":"none";r.querySelector(".bgf").classList.toggle("on",m==="cutfill");
-      r.querySelector(".bgn").textContent=m==="38"?"背景を白くしています。もう一度押すと元に戻ります。":m==="cutfill"?"服だけを切り抜いています（欠けた部分を埋めるモード）。":isCut(m)?"服だけを切り抜いています。もう一度押すと元に戻ります。":"写真をそのまま枠に入れます。"};
+    const bgUi=()=>{const m=b.mode;r.querySelector(".bgw").classList.toggle("on",m==="wcut"||m==="38");r.querySelector(".bgc").classList.toggle("on",m==="cut"||m==="cutfill");r.querySelector(".bgf").style.display=isCut(m)?"":"none";r.querySelector(".bgf").classList.toggle("on",m==="cutfill");
+      r.querySelector(".bgn").textContent=m==="wcut"?"AIで服だけを残して、背景を白くしています。もう一度押すと元に戻ります。":m==="38"?"背景を白くしています（かんたん版）。もう一度押すと元に戻ります。":m==="cutfill"?"服だけを切り抜いています（欠けた部分を埋めるモード）。":isCut(m)?"服だけを切り抜いています。もう一度押すと元に戻ります。":"写真をそのまま枠に入れます。"};
     const setMode=m=>{b.mode=m;b.pending=true;r.classList.add("busy");bgUi();procAll()};
-    r.querySelector(".bgw").onclick=()=>setMode(b.mode==="38"?"0":"38");
+    r.querySelector(".bgw").onclick=()=>setMode(b.mode==="wcut"||b.mode==="38"?"0":"wcut");
     r.querySelector(".bgc").onclick=()=>setMode(isCut(b.mode)?"0":"cut");
     r.querySelector(".bgf").onclick=()=>setMode(b.mode==="cutfill"?"cut":"cutfill");
     bgUi();
