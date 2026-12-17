@@ -49,6 +49,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (max-width:760px){.stage{height:auto;width:100%}}
 .pc{position:absolute;background:#fff;border-radius:10px;box-shadow:0 10px 22px -14px rgba(90,70,40,.4),0 0 0 1px rgba(120,100,70,.09);display:flex;align-items:center;justify-content:center;padding:6%;overflow:hidden;pointer-events:none}
 .pc img{max-width:100%;max-height:100%;min-height:0;object-fit:contain;border-radius:6px}
+.pc.fit{padding:1.4%}
+.pc.fit img{width:100%;height:100%;max-width:none;max-height:none;object-fit:fill}
 .pc .nophoto{font-size:12px;color:var(--mute);text-align:center}
 .cut{position:absolute;filter:drop-shadow(0 6px 8px rgba(80,60,30,.28));pointer-events:none}
 .pill{position:absolute;left:8px;top:8px;z-index:2;background:rgba(255,255,255,.88);color:#4a4a50;border-radius:10px;padding:1px 9px;font-size:11px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.1)}
@@ -262,7 +264,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：25
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：26
   </footer>
 </div>
 
@@ -524,7 +526,8 @@ function renderStage(){
   const cutDraw=(i,b,z,al)=>{const r=i.iw/i.ih;let w=b[2],hh=w/r;if(hh>b[3]){hh=b[3];w=hh*r}
     const x=b[0]+(b[2]-w)/2,y=al?b[1]+b[3]-hh:b[1]+(b[3]-hh)/2;
     return `<img class="cut" src="${i.photo}" alt="${esc(i.name)}" style="left:${x/6}%;top:${y/7.4}%;width:${w/6}%;height:${hh/7.4}%;z-index:${z}">`+(i.brand?`<span class="pill" style="left:${Math.min(x+4,520)/6}%;top:${(y+4)/7.4}%;z-index:9">${esc(i.brand)}</span>`:"")};
-  const card=(i,b,z)=>i.cut?cutDraw(i,b,z,["shoes","bag","necklace"].includes(i.cat)):`<div class="pc" style="${box(b)};z-index:${z}${i.bg?";background:"+i.bg:""}">${i.brand?`<span class="pill">${esc(i.brand)}</span>`:""}${i.photo?`<img src="${i.photo}" alt="${esc(i.name)}">`:`<span class="nophoto">${esc(i.name)}</span>`}</div>`;
+  const fitBox=(b,r)=>{const pad=8.4;let w=b[2]-2*pad,h=w/r;if(h>b[3]-2*pad){h=b[3]-2*pad;w=h*r}const cw=w+2*pad,ch=h+2*pad,x=b[0]+(b[2]-cw)/2,y=b[1]+(b[3]-ch)/2;return`left:${x/6}%;top:${y/7.4}%;width:${cw/6}%;height:${ch/7.4}%`};
+  const card=(i,b,z)=>i.cut?cutDraw(i,b,z,["shoes","bag","necklace"].includes(i.cat)):`<div class="pc${ratOf(i)?" fit":""}" style="${ratOf(i)?fitBox(b,ratOf(i)):box(b)};z-index:${z}${i.bg?";background:"+i.bg:""}">${i.brand?`<span class="pill">${esc(i.brand)}</span>`:""}${i.photo?`<img src="${i.photo}" alt="${esc(i.name)}"${ratOf(i)?"":` onload="pcFit('${i.id}',this)"`}>`:`<span class="nophoto">${esc(i.name)}</span>`}</div>`;
   ORDER.forEach(k=>{
     const id=outfit[k];
     if(id&&byId(id)){h+=card(byId(id),BOX[k],k==="top"?2:3)}
@@ -615,6 +618,8 @@ function renderWx(){
   $("carry").innerHTML="<b>持ち物</b>"+(need.length?need.map(esc).join("、"):"—");
   $("playbtn").setAttribute("aria-pressed",String(playOn));
 }
+const RAT=new Map(),ratKey=i=>i.id+":"+(i.photo?i.photo.length:0),ratOf=i=>i.photo?RAT.get(ratKey(i)):0;
+function pcFit(id,im){const it=ITEMS.find(x=>x.id===id);if(it&&!ratOf(it)&&im.naturalWidth&&im.naturalHeight){RAT.set(ratKey(it),im.naturalWidth/im.naturalHeight);renderStage()}}
 function render(){renderStage();renderTabs();renderGrid();renderWorn();renderChecks();renderRules();renderWx();renderMg()}
 
 async function loadWx(){
