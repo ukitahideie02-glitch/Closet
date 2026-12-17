@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .head{border-bottom:1px solid var(--line);padding-bottom:12px;position:relative;padding-right:84px}
 .mgbtn{position:absolute;right:0;top:4px;display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 12px 6px 10px;font:inherit;font-size:13px;cursor:pointer}
 .gridmore{margin-top:10px;text-align:center}
+#dlgBulk.edit .bauto{display:none}
 .rules li .btn{white-space:nowrap;flex:none}
 .rules li span{min-width:0}
 .ngwarn{color:var(--warn);font-weight:700}
@@ -218,6 +219,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     <section aria-label="クローゼット" class="closet">
       <div class="stagebar" style="justify-content:flex-start">
         <button class="btn small" id="bulkbtn" type="button">写真をまとめて追加</button>
+        <button class="btn small" id="bulkeditbtn" type="button">この種類をまとめて編集</button>
         <input type="file" id="bulkfile" accept="image/*" multiple hidden>
       </div>
       <div class="tabs" role="tablist" id="tabs"></div>
@@ -247,7 +249,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：22
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：23
   </footer>
 </div>
 
@@ -282,8 +284,8 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
-  <h3>写真をまとめて登録</h3>
-  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたい、服だけを切り抜きたいときは、「写真を切り抜いて調整する」の中で選べます。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
+  <h3 id="bulkTitle">写真をまとめて登録</h3>
+  <p class="bghint" id="bulkHint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたい、服だけを切り抜きたいときは、「写真を切り抜いて調整する」の中で選べます。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
   <div class="guide"><b>暖かさの目安</b>（選ばない「ー」のままでもOK。その服は、どの気温でも候補に出ます）<br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -521,6 +523,7 @@ function renderTabs(){
   const el=$("tabs");el.innerHTML="";
   ORDER.forEach(k=>{const b=document.createElement("button");b.type="button";b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(k===curTab));
     b.innerHTML=CATS[k]+"<small>"+ITEMS.filter(i=>i.cat===k).length+"</small>";b.onclick=()=>{curTab=k;render()};el.appendChild(b)});
+  {const eb=$("bulkeditbtn");if(eb){const n=ITEMS.filter(i=>i.cat===curTab).length;eb.hidden=!n;eb.textContent=CATS[curTab]+"をまとめて編集"}}
 }
 let gridMore={};
 const GRID_N=6;
@@ -542,10 +545,11 @@ function renderGrid(){
 }
 function renderMg(){
   const box=$("mgItems");if(!box||!$("dlgManage").open)return;box.innerHTML="";
-  ORDER.forEach(k=>{const l=ITEMS.filter(i=>i.cat===k);if(!l.length)return;const h=document.createElement("div");h.className="mgh";h.textContent=CATS[k]+"（"+l.length+"）";box.appendChild(h);
+  ORDER.forEach(k=>{const l=ITEMS.filter(i=>i.cat===k);if(!l.length)return;const h=document.createElement("div");h.className="mgh";h.textContent=CATS[k]+"（"+l.length+"）";const mb=document.createElement("button");mb.type="button";mb.className="btn small";mb.style.marginLeft="10px";mb.textContent="まとめて編集";mb.onclick=()=>openBulkEdit(k);h.appendChild(mb);box.appendChild(h);
     l.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="mgrow";b.innerHTML='<span class="th">'+(i.photo?'<img src="'+i.photo+'" alt="">':"")+'</span><span class="nm">'+esc(lbl(i))+'</span><span class="ed2">編集</span>';b.onclick=()=>openItem(i.id);box.appendChild(b)})});
   if(!ITEMS.length)box.innerHTML='<span class="empty">まだ服が登録されていません。</span>';
 }
+$("bulkeditbtn").onclick=()=>openBulkEdit(curTab);
 $("openManage").onclick=()=>{$("dlgManage").showModal();renderMg()};
 $("mgClose").onclick=()=>$("dlgManage").close();
 function renderWorn(){
@@ -983,7 +987,7 @@ $("importfile").onchange=async e=>{
 
 /* ---------- crop one photo into several ---------- */
 let cropIdx=-1,cropRects=[],cropImg=null,cropTmp=null,cropSel=0,cropDrag=null;
-async function openCrop(idx){cropIdx=idx;cropTmp=null;cropDrag=null;cropImg=await loadImg(BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;
+async function openCrop(idx){cropIdx=idx;cropTmp=null;cropDrag=null;cropImg=await loadImg(String(BULK[idx].big).startsWith("data:image/png")?await flatWhite(BULK[idx].big):BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;
   cropRects=[{x:cv.width*.08,y:cv.height*.06,w:cv.width*.84,h:cv.height*.88}];cropSel=0;$("cropClean").checked=true;{const bs=$("cropBg");bs.innerHTML=[["0","そのまま枠に入れる"],["wcut","背景を白くする（AIで服だけ残す）"],["cut","服だけを切り抜く（背景なし）"],["cutfill","切り抜く（服が欠けたとき用）"]].map(o=>'<option value="'+o[0]+'">'+o[1]+"</option>").join("");const m=BULK[idx].mode;bs.value=["0","wcut","cut","cutfill"].includes(m)?m:"0"}drawCrop();$("dlgCrop").showModal()}
 function cropScale(){const cv=$("cropCv"),r=cv.getBoundingClientRect();return r.width?cv.width/r.width:1}
 function drawCrop(){
@@ -1049,7 +1053,7 @@ async function autoSplit(src,cat,setMsg){
 let procRunning=false;
 let autoSave=false,tick=null,tStart=0;
 function updateSave(){const left=BULK.filter(b=>b.pending).length;const s=$("bulkSave");
-  s.disabled=false;s.textContent=autoSave&&left?("切り抜きが終わったら自動で登録します（あと"+left+"枚）"):left?("登録する（切り抜きが終わるまで待ちます・あと"+left+"枚）"):(BULK.length+"点を登録する");
+  s.disabled=false;s.textContent=autoSave&&left?("切り抜きが終わったら自動で登録します（あと"+left+"枚）"):left?("登録する（切り抜きが終わるまで待ちます・あと"+left+"枚）"):(BULK.length+(bulkEdit?"点を保存する":"点を登録する"));
   $("bulkSkip").hidden=!BULK.some(b=>b.pending&&isCut(b.mode))}
 async function procAll(){
   if(procRunning)return;procRunning=true;
@@ -1076,6 +1080,18 @@ async function addBulkFiles(fs){
   if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
   renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
 }
+let bulkEdit=false;
+function rowFromItem(i){return{big:i.photo,raw:i.photo,mode:"0",pending:false,photo:i.photo,cut:!!i.cut,iw:i.iw||0,ih:i.ih||0,bg:i.bg,name:i.name,brand:i.brand||"",cat:i.cat,warm:i.warm||"",sub:i.sub||UMB[0],pc:!!i.pcOK,rain:!!i.rainNG,layers:layersOf(i).map(l=>({id:l.id,pos:l.pos})),ng:ngOf(i.id),replaceId:i.id}}
+function openBulkEdit(cat){
+  const l=ITEMS.filter(i=>i.cat===cat);if(!l.length){toast("この種類の服はまだありません");return}
+  if($("dlgManage").open)$("dlgManage").close();
+  bulkEdit=true;BULK=l.map(rowFromItem);
+  $("bulkTitle").textContent=CATS[cat]+"をまとめて編集";
+  $("bulkHint").textContent="名前・ブランド・暖かさ・重ね着・合わせない服などを、まとめて直せます。直したら「保存する」を押してね。写真の切り抜き直しは、各服の「写真を切り抜いて調整する」から。";
+  $("bulkMore").hidden=true;$("dlgBulk").classList.add("edit");renderBulk();$("dlgBulk").showModal();
+}
+$("dlgBulk").addEventListener("close",()=>{bulkEdit=false;$("bulkTitle").textContent="写真をまとめて登録";$("bulkMore").hidden=false;$("dlgBulk").classList.remove("edit");
+  $("bulkHint").innerHTML="選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたい、服だけを切り抜きたいときは、「写真を切り抜いて調整する」の中で選べます。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。"});
 let UID=0;
 const bl=(o,n)=>(o.name.trim()||(n+1)+"枚目の写真")+(o.brand&&o.brand.trim()?"（"+o.brand.trim()+"）":"");
 function chkList(box,opts,sel){box.innerHTML=opts.length?"":'<span class="none">選べるトップスがまだありません</span>';
@@ -1099,10 +1115,10 @@ function refreshInners(){
   BULK.forEach((b,idx)=>{if(!b.el)return;const box=b.el.querySelector(".bi");if(!box)return;
     const opts=[];
     ITEMS.filter(x=>x.cat==="top"&&x.id!==b.replaceId).forEach(x=>opts.push([x.id,lbl(x)]));
-    BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid)opts.push(["b:"+o.uid,bl(o,n)+"・今回登録"])});
+    BULK.forEach((o,n)=>{if(o!==b&&o.cat==="top"&&o.uid&&!o.replaceId)opts.push(["b:"+o.uid,bl(o,n)+"・今回登録"])});
     const cur=(b.layers||[]).filter(l=>opts.some(o=>o[0]===l.id));b.layers=cur;chkList(box,opts,cur);
     b.el.querySelector(".binner").style.display=b.cat==="top"?"":"none";
-    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId,b.cat);const mine=BULK.filter(o=>o!==b&&o.uid).map(o=>["b:"+o.uid,bl(o,BULK.indexOf(o))]);groups.push(["今回まとめて登録する服",mine]);
+    const nl=b.el.querySelector(".bnl");if(nl){const groups=ngGroups(b.replaceId,b.cat);const mine=BULK.filter(o=>o!==b&&o.uid&&!o.replaceId).map(o=>["b:"+o.uid,bl(o,BULK.indexOf(o))]);groups.push(["今回まとめて登録する服",mine]);
       const cur=(b.ng||[]).filter(v=>v.startsWith("b:")?BULK.some(o=>"b:"+o.uid===v):!!byId(v));b.ng=cur;ngList(nl,groups,cur);const nt=b.el.querySelector(".bngt");if(nt)nt.textContent=NGTXT[b.cat]||""}});
 }
 function renderBulk(){
@@ -1117,7 +1133,7 @@ function renderBulk(){
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
       '<div class="binner"><span class="bil"><b>一緒に着ることがあるトップス（任意）</b><br>カーディガンなど、別のトップスと重ねて着ることがあるときは、その服にチェックを付けて、この服の「上」か「下」かを選んでね（複数OK）。</span><div class="bi chk"></div></div>'+
       '<div class="bng"><span class="bil"><b>この服と合わせない服（任意）</b><br><span class="bngt"></span> チェックを付けた服とは、おまかせコーデで一緒に組みません。</span><div class="bnl chk"></div></div>'+
-            '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
+            '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">'+(bulkEdit?"一覧から外す（削除はしません）":"この写真を削除")+'</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".binner").style.display=c==="top"?"":"none";r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bn").onchange=()=>refreshInners();
@@ -1152,7 +1168,7 @@ $("bulkSave").onclick=async()=>{
   await doSave();
 };
 async function doSave(){
-  const n=BULK.length;if(!n)return;
+  const n=BULK.length;if(!n)return;const wasEdit=bulkEdit;
   BULK.forEach((b,k)=>{const o=b.replaceId?byId(b.replaceId):null;b._id=o?o.id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k});
   BULK.forEach((b,k)=>{
     const old=b.replaceId?byId(b.replaceId):null;
@@ -1170,7 +1186,7 @@ async function doSave(){
   const rid=v=>{if(!v)return"";if(v.startsWith("b:")){const t=BULK.find(x=>x.uid===v.slice(2));return t?t._id:""}return v};
   BULK.forEach(b=>{if(b.replaceId)ngRemove(b._id,(b.ng||[]).map(rid))});
   BULK.forEach(b=>ngAdd(b._id,(b.ng||[]).map(rid)));saveMisc();
-  curTab=BULK[0].cat;BULK=[];await saveItems();$("dlgBulk").close();render();toast(n+"点を登録しました");
+  curTab=BULK[0].cat;BULK=[];await saveItems();$("dlgBulk").close();render();toast(n+(wasEdit?"点を保存しました":"点を登録しました"));
 }
 
 $("rand").onclick=random;
