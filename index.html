@@ -227,7 +227,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     </section>
   </div>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：9
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：10
   </footer>
 </div>
 
@@ -240,7 +240,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
       <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*" multiple><div class="note" id="photoNote" style="margin-top:6px"></div></div>
     </div>
   </div>
-  <div class="f" id="rowSplit" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="itemCrop" type="button">範囲を選んで切り抜く</button><button class="btn small" id="itemSplit" type="button">複数写ってる写真を自動で分ける</button></div><div class="bghint" id="splitMsg"></div></div>
+  <div class="f" id="rowSplit" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="itemCrop" type="button">写真を切り抜いて調整する</button><button class="btn small" id="itemSplit" type="button">複数写ってる写真を自動で分ける</button></div><div class="bghint" id="splitMsg"></div></div>
   <label class="f"><span>写真の背景</span><select id="fBg"></select><div class="bghint" id="bgHint"></div></label>
   <label class="f"><span>名前</span><input type="text" id="fName" placeholder="例：白のニットカーディガン"></label>
   <label class="f"><span>ブランド（任意・ボードに表示）</span><input type="text" id="fBrand"></label>
@@ -262,7 +262,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
-  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたいときは「背景を白くする」、服だけを切り抜きたいときは「切り抜く」を押してね。1枚に服が何着も写っているときは「自動で分ける」「手動で切り分ける」が使えます。</p>
+  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。背景を白くしたいときは「背景を白くする」、服だけを切り抜きたいときは「切り抜く」を押してね。1枚に服が何着も写っているときは「自動で分ける」「写真を切り抜いて調整する」が使えます。</p>
   <div class="guide"><b>暖かさの目安</b><br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -282,14 +282,18 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 
 <!-- 切り分け -->
 <dialog id="dlgCrop" style="width:min(640px,96vw)">
-  <h3>範囲を選んで切り抜く</h3>
-  <div class="note">切り抜きたい服を、指（マウス）でなぞって四角く囲んでね。囲んだ範囲の中から、服だけを切り抜きます。服が何着かあるときは、1着ずつ囲むと、別々の服になります。</div>
+  <h3>写真を切り抜いて調整する</h3>
+  <div class="note">写真の上に、切り抜く範囲の枠が出ています。<b>角や辺をドラッグ</b>して大きさを、<b>枠の中をドラッグ</b>して位置を合わせてね。服が何着かあるときは「囲みを追加」で枠を増やすと、別々の服として登録できます。</div>
   <canvas id="cropCv"></canvas>
   <div class="note" id="cropList"></div>
+  <label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="cropClean" checked>枠の中に写った他の服を消して、白くする</label>
+  <div class="row">
+    <button class="btn small" id="cropAdd" type="button">囲みを追加</button>
+    <button class="btn small" id="cropUndo" type="button">選んだ囲みを消す</button>
+  </div>
   <div class="row">
     <button class="btn" id="cropCancel" type="button">キャンセル</button>
-    <button class="btn" id="cropUndo" type="button">最後の囲みを消す</button>
-    <button class="btn primary" id="cropOk" type="button">囲んだ範囲を切り抜く</button>
+    <button class="btn primary" id="cropOk" type="button">この範囲で切り抜く</button>
   </div>
 </dialog>
 
@@ -815,7 +819,7 @@ $("itemSplit").onclick=async()=>{
     if(rows.length<2){$("splitMsg").textContent="服が1着しか見つかりませんでした。このまま登録できます。";$("itemSplit").disabled=false;return}
     const old=editing?byId(editing):null;if(old){Object.assign(rows[0],{replaceId:old.id,name:$("fName").value,brand:$("fBrand").value,warm:old.warm||"",sub:old.sub||UMB[0],pc:!!old.pcOK,rain:!!old.rainNG})}
     BULK=rows;$("dlgItem").close();renderBulk();$("dlgBulk").showModal();toast(rows.length+"着に分けました。名前などを入れてね");
-  }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね。"}
+  }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね。"}
   $("itemSplit").disabled=false;
 };
 $("photo").onchange=async e=>{const all=[...e.target.files],f=all[0];if(!f)return;if(all.length>1){curTab=$("fCat").value||curTab;e.target.value="";$("dlgItem").close();await addBulkFiles(all);return}try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
@@ -912,34 +916,60 @@ $("importfile").onchange=async e=>{
 };
 
 /* ---------- crop one photo into several ---------- */
-let cropIdx=-1,cropRects=[],cropImg=null,cropTmp=null;
-async function openCrop(idx){cropIdx=idx;cropRects=[];cropTmp=null;cropImg=await loadImg(BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;drawCrop();$("dlgCrop").showModal()}
+let cropIdx=-1,cropRects=[],cropImg=null,cropTmp=null,cropSel=0,cropDrag=null;
+async function openCrop(idx){cropIdx=idx;cropTmp=null;cropDrag=null;cropImg=await loadImg(BULK[idx].big);const cv=$("cropCv");cv.width=cropImg.width;cv.height=cropImg.height;
+  cropRects=[{x:cv.width*.08,y:cv.height*.06,w:cv.width*.84,h:cv.height*.88}];cropSel=0;$("cropClean").checked=true;drawCrop();$("dlgCrop").showModal()}
+function cropScale(){const cv=$("cropCv"),r=cv.getBoundingClientRect();return r.width?cv.width/r.width:1}
 function drawCrop(){
-  const cv=$("cropCv"),g=cv.getContext("2d");g.drawImage(cropImg,0,0);const lw=Math.max(3,cv.width/200),fs=Math.round(cv.width/20);g.lineWidth=lw;g.font=fs+"px sans-serif";
-  cropRects.concat(cropTmp?[cropTmp]:[]).forEach((r,k)=>{g.fillStyle="rgba(138,114,84,.18)";g.fillRect(r.x,r.y,r.w,r.h);g.strokeStyle="#8a7254";g.strokeRect(r.x,r.y,r.w,r.h);g.fillStyle="#3b342d";g.fillText(String(k+1),r.x+lw*2,r.y+fs)});
-  $("cropList").textContent=cropRects.length?cropRects.length+"か所を囲みました":"まだ囲んでいません";
+  const cv=$("cropCv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,k=cropScale();g.drawImage(cropImg,0,0);
+  const all=cropRects.concat(cropTmp?[cropTmp]:[]);
+  g.fillStyle="rgba(40,32,24,.5)";g.fillRect(0,0,W,H);all.forEach(r=>{if(r.w>1&&r.h>1)g.drawImage(cropImg,r.x,r.y,r.w,r.h,r.x,r.y,r.w,r.h)});
+  g.font=Math.round(15*k)+"px sans-serif";
+  all.forEach((r,n)=>{const sel=r===cropRects[cropSel];g.lineWidth=(sel?3:2)*k;g.strokeStyle=sel?"#fff":"#e8dcc8";g.strokeRect(r.x,r.y,r.w,r.h);
+    g.fillStyle="#3b342d";const t=String(n+1),tw=g.measureText(t).width+10*k;g.fillRect(r.x,r.y,tw,22*k);g.fillStyle="#fff";g.fillText(t,r.x+5*k,r.y+16*k);
+    if(sel&&r!==cropTmp){const hs=7*k;[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h],[r.x+r.w/2,r.y],[r.x+r.w/2,r.y+r.h],[r.x,r.y+r.h/2],[r.x+r.w,r.y+r.h/2]].forEach(p=>{g.beginPath();g.arc(p[0],p[1],hs,0,7);g.fillStyle="#fff";g.fill();g.lineWidth=2*k;g.strokeStyle="#8a7254";g.stroke()})}});
+  $("cropList").textContent=cropRects.length?cropRects.length+"か所を囲んでいます。角や辺をドラッグで大きさ、中をドラッグで移動できます。":"囲みがありません。「囲みを追加」を押してね";
 }
 (function(){
   const cv=$("cropCv"),pos=ev=>{const r=cv.getBoundingClientRect();return{x:Math.max(0,Math.min(cv.width,(ev.clientX-r.left)*cv.width/r.width)),y:Math.max(0,Math.min(cv.height,(ev.clientY-r.top)*cv.height/r.height))}};
-  cv.onpointerdown=ev=>{cv.setPointerCapture(ev.pointerId);const p=pos(ev);cropTmp={x:p.x,y:p.y,w:0,h:0,sx:p.x,sy:p.y}};
-  cv.onpointermove=ev=>{if(!cropTmp)return;const p=pos(ev);cropTmp.x=Math.min(p.x,cropTmp.sx);cropTmp.y=Math.min(p.y,cropTmp.sy);cropTmp.w=Math.abs(p.x-cropTmp.sx);cropTmp.h=Math.abs(p.y-cropTmp.sy);drawCrop()};
-  cv.onpointerup=()=>{if(!cropTmp)return;if(cropTmp.w>cv.width*.05&&cropTmp.h>cv.height*.05)cropRects.push({x:cropTmp.x,y:cropTmp.y,w:cropTmp.w,h:cropTmp.h});cropTmp=null;drawCrop()};
+  const hit=(r,p,tol)=>{const l=Math.abs(p.x-r.x)<tol,rr=Math.abs(p.x-(r.x+r.w))<tol,t=Math.abs(p.y-r.y)<tol,b=Math.abs(p.y-(r.y+r.h))<tol;
+    const inX=p.x>r.x-tol&&p.x<r.x+r.w+tol,inY=p.y>r.y-tol&&p.y<r.y+r.h+tol;
+    if(!(inX&&inY))return null;
+    const sd={l:l&&inY,r:rr&&inY,t:t&&inX,b:b&&inX};
+    if(sd.l||sd.r||sd.t||sd.b)return{mode:"size",sd};
+    if(p.x>r.x&&p.x<r.x+r.w&&p.y>r.y&&p.y<r.y+r.h)return{mode:"move"};return null};
+  cv.onpointerdown=ev=>{cv.setPointerCapture(ev.pointerId);const p=pos(ev),tol=16*cropScale();
+    const order=[];if(cropRects[cropSel])order.push(cropSel);cropRects.forEach((_,n)=>{if(n!==cropSel)order.push(n)});
+    for(const n of order){const h=hit(cropRects[n],p,tol);if(h){cropSel=n;const r=cropRects[n];cropDrag={mode:h.mode,sd:h.sd,px:p.x,py:p.y,o:{x:r.x,y:r.y,w:r.w,h:r.h}};drawCrop();return}}
+    cropTmp={x:p.x,y:p.y,w:0,h:0,sx:p.x,sy:p.y};drawCrop()};
+  cv.onpointermove=ev=>{const p=pos(ev),W=cv.width,H=cv.height,mn=24*cropScale();
+    if(cropDrag){const r=cropRects[cropSel],o=cropDrag.o,dx=p.x-cropDrag.px,dy=p.y-cropDrag.py;
+      if(cropDrag.mode==="move"){r.x=Math.max(0,Math.min(W-o.w,o.x+dx));r.y=Math.max(0,Math.min(H-o.h,o.y+dy))}
+      else{let x0=o.x,y0=o.y,x1=o.x+o.w,y1=o.y+o.h;const sd=cropDrag.sd;
+        if(sd.l)x0=Math.max(0,Math.min(x1-mn,o.x+dx));if(sd.r)x1=Math.min(W,Math.max(x0+mn,o.x+o.w+dx));
+        if(sd.t)y0=Math.max(0,Math.min(y1-mn,o.y+dy));if(sd.b)y1=Math.min(H,Math.max(y0+mn,o.y+o.h+dy));
+        r.x=x0;r.y=y0;r.w=x1-x0;r.h=y1-y0}
+      drawCrop();return}
+    if(!cropTmp)return;cropTmp.x=Math.min(p.x,cropTmp.sx);cropTmp.y=Math.min(p.y,cropTmp.sy);cropTmp.w=Math.abs(p.x-cropTmp.sx);cropTmp.h=Math.abs(p.y-cropTmp.sy);drawCrop()};
+  cv.onpointerup=()=>{cropDrag=null;if(!cropTmp)return;if(cropTmp.w>cv.width*.05&&cropTmp.h>cv.height*.05){cropRects.push({x:cropTmp.x,y:cropTmp.y,w:cropTmp.w,h:cropTmp.h});cropSel=cropRects.length-1}cropTmp=null;drawCrop()};
+  cv.onpointercancel=()=>{cropDrag=null;cropTmp=null;drawCrop()};
 })();
 $("cropCancel").onclick=()=>{$("dlgCrop").close();if(BULK[cropIdx]&&BULK[cropIdx].temp){BULK=[];$("dlgBulk").close()}};
-$("cropUndo").onclick=()=>{cropRects.pop();drawCrop()};
+$("cropUndo").onclick=()=>{if(cropRects.length){cropRects.splice(Math.min(cropSel,cropRects.length-1),1);cropSel=Math.max(0,cropRects.length-1)}drawCrop()};
+$("cropAdd").onclick=()=>{const cv=$("cropCv"),n=cropRects.length,w=cv.width*.42,h=cv.height*.42,o=(n%4)*cv.width*.05;cropRects.push({x:Math.min(cv.width-w,cv.width*.1+o),y:Math.min(cv.height-h,cv.height*.1+o),w,h});cropSel=cropRects.length-1;drawCrop()};
 $("cropOk").onclick=async()=>{
-  if(!cropRects.length){toast("先に、服を四角く囲んでね");return}
+  if(!cropRects.length){toast("先に「囲みを追加」で範囲を作ってね");return}
   const src=BULK[cropIdx],rows=[];
   for(const r of cropRects){
     const c=document.createElement("canvas");c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));
     c.getContext("2d").drawImage(cropImg,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
     let cropUrl=c.toDataURL("image/jpeg",.9);
     $("cropOk").textContent="整えています…";
-    try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}
+    if($("cropClean").checked){try{cropUrl=await serial(()=>isolateMain(cropUrl))}catch(err){}}
     const raw=await shrink(cropUrl,560);
     const first=!rows.length&&src.replaceId;rows.push({big:raw,raw,mode:src.mode,pending:true,photo:raw,cut:false,iw:0,ih:0,name:first?src.name:"",brand:first?src.brand:"",cat:src.cat,warm:first?src.warm:"",sub:first?src.sub:UMB[0],pc:first?src.pc:false,rain:first?src.rain:false,replaceId:first?src.replaceId:undefined});
   }
-  $("cropOk").textContent="囲んだ範囲を切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
+  $("cropOk").textContent="この範囲で切り抜く";BULK.splice(cropIdx,1,...rows);$("dlgCrop").close();renderBulk();procAll();toast(rows.length+"点に切り分けました");
 };
 
 /* ---------- auto split ---------- */
@@ -991,7 +1021,7 @@ function renderBulk(){
       '<select class="bw"><option value="">暖かさ（1〜5）</option>'+["1 真夏の服","2 薄い長袖・半袖","3 薄め〜ふつうの長袖","4 春秋〜冬向け","5 暖かい冬もの"].map((w,k)=>'<option value="'+(k+1)+'"'+(String(b.warm)===String(k+1)?" selected":"")+'>'+w+'</option>').join("")+'</select>'+
       '<select class="bs">'+UMB.map(u=>'<option'+(u===b.sub?" selected":"")+'>'+u+'</option>').join("")+'</select></div>'+
       '<div class="bgb"><button class="btn small bgw" type="button">背景を白くする</button><button class="btn small bgc" type="button">切り抜く</button><button class="btn small bgf" type="button">欠けたとき用</button></div><p class="bgn"></p>'+
-      '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">手動で切り分ける</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
+      '<div class="opts"><button class="btn small bauto" type="button">1枚に複数ある？ 自動で分ける</button><button class="btn small bsplit" type="button">写真を切り抜いて調整する</button><label class="lp"><input type="checkbox" class="bp"'+(b.pc?" checked":"")+'>PCが入る</label><label class="lr"><input type="checkbox" class="br"'+(b.rain?" checked":"")+'>雨の日は避けたい</label><button class="btn small danger bx" type="button">この写真を削除</button></div></div>';
     const vis=()=>{const c=b.cat;r.querySelector(".bw").style.display=["top","onepiece"].includes(c)?"":"none";r.querySelector(".bs").style.display=c==="umbrella"?"":"none";r.querySelector(".lp").style.display=c==="bag"?"":"none";r.querySelector(".lr").style.display=["bottom","onepiece","shoes","bag"].includes(c)?"":"none"};
     r.querySelector(".bn").oninput=e=>b.name=e.target.value;
     r.querySelector(".bb").oninput=e=>b.brand=e.target.value;
@@ -1013,7 +1043,7 @@ function renderBulk(){
       try{const rows=await autoSplit(b.big,b.cat,m=>{$("bulkStatus").textContent=m});
         if(rows.length<2){toast("服が1着しか見つかりませんでした");r.classList.remove("busy");$("bulkStatus").textContent="";return}
         const keep=BULK.indexOf(b);rows.forEach(x=>{x.mode="cut"});BULK.splice(keep,1,...rows);renderBulk();toast(rows.length+"着に分けました");
-      }catch(err){toast("うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね");r.classList.remove("busy")}
+      }catch(err){toast("うまく分けられませんでした。「写真を切り抜いて調整する」を使ってね");r.classList.remove("busy")}
       $("bulkStatus").textContent=""};
     r.querySelector(".bx").onclick=()=>{BULK.splice(idx,1);if(!BULK.length){$("dlgBulk").close();return}renderBulk()};
     b.el=r;if(b.pending)r.classList.add("busy");vis();box.appendChild(r);
