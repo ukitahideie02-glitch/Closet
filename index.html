@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>コーデボード｜天気と予定から服を組むクローゼット</title>
+<title>mirror. ｜今日の服、ここで決める</title>
 <meta name="description" content="手持ちの服を登録すると、天気と予定に合わせてコーデを組んでくれる無料のWebアプリ。写真はあなたの端末の中にだけ保存されます。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f7f3ed; --paper:#fffdf9; --ink:#3b342d; --mute:#8a7f72; --line:#e6dece;
   --accent:#8a7254; --accent-soft:#f0e7d8; --warn:#a8553f; --warn-soft:#f6e6df; --ok:#5f7a5c;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
-  --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-disp:"Bricolage Grotesque","Zen Kaku Gothic New","Hiragino Sans",sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -187,13 +187,76 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 .tabnote{margin:6px 2px 0;font-size:12px;color:var(--mute)}
 .hn{display:block;width:100%;margin-top:4px;font-style:normal;font-size:11.5px;color:var(--mute)}
 #wxhint b{font-weight:600}
+
+/* ---- v28 restyle: clean monochrome + butter highlight ---- */
+:root{--bg:#f4f3ee;--paper:#fff;--ink:#141414;--mute:#77746c;--line:#d9d6cc;--accent:#141414;--accent-soft:#f6efb4;--hi:#f3e66a;--warn:#d4381f;--warn-soft:#fde9e4;--ok:#2f6b4b}
+body{background:var(--bg);letter-spacing:.01em}
+.app{padding-top:14px}
+.head{border-bottom:0;padding-bottom:4px;align-items:flex-end}
+.head h1{font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;text-transform:none}
+.head h1 .dot{color:#ff4d2e}
+.head p{font-size:12px;letter-spacing:.14em;color:var(--ink);margin-top:6px}
+.mgbtn{border:1.5px solid var(--ink);background:#fff;border-radius:999px;top:10px}
+.stage{border-radius:6px;background:#ecebe5;border:1.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink)}
+.pc{border-radius:4px;box-shadow:0 0 0 1px rgba(20,20,20,.14),2px 3px 0 rgba(20,20,20,.12)}
+.pc img{border-radius:2px}
+.pill{border-radius:999px;background:#fff;color:var(--ink);font-weight:700;letter-spacing:.04em;border:1px solid var(--ink);padding:0 9px}
+.slot{border-radius:4px;border-color:#b9b6ab;color:#a29f94}
+.empty-closet{background:rgba(236,235,229,.95)}
+.empty-closet b{font-size:22px;letter-spacing:-.02em}
+.btn{border:1.5px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
+.btn:hover{background:var(--hi);border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:#000;box-shadow:3px 3px 0 var(--hi)}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn.danger:hover{background:var(--warn-soft)}
+.btn[aria-pressed="true"],.btn.small.on{background:var(--hi);color:var(--ink);border-color:var(--ink)}
+.tabs{gap:8px}
+.tab{border:1.5px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff}
+.card{border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.card:hover{background:#fbfaf3}
+.card[aria-pressed="true"]{border-color:var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--accent-soft);transform:translate(-2px,-2px)}
+.card .ph{border-radius:4px;background:#fff}
+.card .flag{background:var(--ink);border-radius:999px}
+.card .flag.rest{background:#8f8c82}
+.card .ed{border:1.5px solid var(--ink)}
+.card.add{border-style:dashed;border-color:#8f8c82;background:transparent}
+.panel{border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.panel h2{font-family:var(--f-disp);font-size:13px;letter-spacing:.14em;color:var(--ink);font-weight:800}
+.chip{background:var(--hi);border:1px solid var(--ink);font-weight:700}
+.chip button{background:rgba(20,20,20,.12)}
+.checks li{border-radius:6px}
+.checks .ok{background:#e6f1ea}
+.checks .memo{background:#f1f0ea;border-left-color:#8f8c82}
+.rules li,.mgrow{border:1px solid var(--ink);border-radius:8px}
+.day{border:1px solid var(--ink);border-radius:8px}
+.hint,.outnote{background:var(--accent-soft);border-radius:6px}
+details.how{border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.bkbar{background:var(--hi);border:1.5px solid var(--ink);border-radius:8px}
+dialog{border:1.5px solid var(--ink);border-radius:10px;box-shadow:6px 6px 0 var(--ink)}
+dialog::backdrop{background:rgba(20,20,20,.5)}
+dialog h3{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.f>span{color:var(--ink);letter-spacing:.04em}
+.f input[type=text],.f input[type=number],.f select,.f textarea,.brow input[type=text],.brow select{border:1.5px solid var(--ink);border-radius:8px}
+.tt-list li,.pp,.guide{background:#f1f0ea}
+.pchip{border:1.5px solid var(--ink);font-weight:700}
+.pchip.on{background:var(--hi);color:var(--ink)}
+.checkgrid,.chk,.brow .bth,.prev{border:1px solid var(--ink)}
+.toast{background:var(--ink);border-radius:999px;font-weight:700}
+.sec{border-top:1.5px solid var(--ink)}
+.bk{border-bottom:1.5px solid var(--ink)}
+input[type=checkbox]{accent-color:#141414}
+.hint:empty{display:none}
+.stagewrap{padding-right:6px}
+@media (max-width:520px){.head h1{font-size:38px}}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="head">
-    <h1>コーデボード</h1>
-    <p>手持ちの服を登録 → 天気と予定に合わせて、コーデを組む。</p>
+    <h1>mirror<span class="dot">.</span></h1>
+    <p>今日の服、ここで決める</p>
     <button class="mgbtn" id="openManage" type="button" aria-label="選んだ服の管理"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>管理</span></button>
   </header>
   <div class="bkbar" id="bkbar" hidden><span id="bkmsg"></span><span class="bkbtns"><button class="btn small primary" id="bkNow" type="button">今すぐ書き出す</button><button class="btn small" id="bkLater" type="button">あとで</button></span></div>
@@ -209,7 +272,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   </details>
 
   <div class="main">
-    <section aria-label="コーデボード" class="stagewrap">
+    <section aria-label="コーデ" class="stagewrap">
       <div class="stage" id="stage"></div>
       <div class="stagebar">
         <button class="btn primary" id="rand" type="button">おまかせコーデ</button>
@@ -260,7 +323,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：27
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：28
   </footer>
 </div>
 
@@ -1042,7 +1105,7 @@ async function doExport(){
   const name="closet-backup-"+new Date().toISOString().slice(0,10)+".json";
   const file=new File([json],name,{type:"application/json"});
   let done=false;
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"コーデボードのバックアップ"});done=true}}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"mirror.のバックアップ"});done=true}}
   catch(err){if(err&&err.name==="AbortError")return}
   if(!done){const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
   ls.set("cp-lastbk",Date.now());renderBk();toast("書き出しました。ファイルアプリなどに保存してね");
