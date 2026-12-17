@@ -259,7 +259,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
 <!-- まとめて登録 -->
 <dialog id="dlgBulk" style="width:min(680px,94vw)">
   <h3>写真をまとめて登録</h3>
-  <p class="bghint" style="margin:0 0 8px">選んだ写真は、自動で<b>服だけを切り抜いて</b>（背景を消して）ボードに並べます。切り抜きたくない写真は、各写真の「写真の背景」で変えられます。</p>
+  <p class="bghint" style="margin:0 0 8px">選んだ写真は、<b>そのまま枠に入れて</b>ボードに並べます（ブランド公式サイトの画像など、背景が無地の写真におすすめ）。服だけを切り抜きたい写真は、各写真の「写真の背景」で「自動で切り抜く」を選んでね。1枚に服が何着も写っているときは「自動で分ける」「手動で切り分ける」が使えます。</p>
   <div class="guide"><b>暖かさの目安</b><br>
     1：真夏の服（キャミなど）<br>
     2：薄い長袖・しっかりした半袖<br>
@@ -461,7 +461,7 @@ function renderStage(){
   const cutDraw=(i,b,z,al)=>{const r=i.iw/i.ih;let w=b[2],hh=w/r;if(hh>b[3]){hh=b[3];w=hh*r}
     const x=b[0]+(b[2]-w)/2,y=al?b[1]+b[3]-hh:b[1]+(b[3]-hh)/2;
     return `<img class="cut" src="${i.photo}" alt="${esc(i.name)}" style="left:${x/6}%;top:${y/7.4}%;width:${w/6}%;height:${hh/7.4}%;z-index:${z}">`+(i.brand?`<span class="pill" style="left:${Math.min(x+4,520)/6}%;top:${(y+4)/7.4}%;z-index:9">${esc(i.brand)}</span>`:"")};
-  const card=(i,b,z)=>i.cut?cutDraw(i,b,z,["shoes","bag","necklace"].includes(i.cat)):`<div class="pc" style="${box(b)};z-index:${z}">${i.brand?`<span class="pill">${esc(i.brand)}</span>`:""}${i.photo?`<img src="${i.photo}" alt="${esc(i.name)}">`:`<span class="nophoto">${esc(i.name)}</span>`}</div>`;
+  const card=(i,b,z)=>i.cut?cutDraw(i,b,z,["shoes","bag","necklace"].includes(i.cat)):`<div class="pc" style="${box(b)};z-index:${z}${i.bg?";background:"+i.bg:""}">${i.brand?`<span class="pill">${esc(i.brand)}</span>`:""}${i.photo?`<img src="${i.photo}" alt="${esc(i.name)}">`:`<span class="nophoto">${esc(i.name)}</span>`}</div>`;
   ORDER.forEach(k=>{
     const id=outfit[k];
     if(id&&byId(id)){h+=card(byId(id),BOX[k],k==="top"?2:3)}
@@ -590,7 +590,7 @@ async function whiten(src,T){
   soft.forEach(([k,t])=>{for(let j=0;j<3;j++)p[k*4+j]+=(255-p[k*4+j])*t});
   g.putImageData(d,0,0);return c.toDataURL("image/jpeg",.9);
 }
-const BGS=[["cut","自動で切り抜く（おすすめ）"],["cutfill","切り抜く（服が欠けたとき用）"],["38","背景を白くする"],["0","そのまま使う"]];
+const BGS=[["0","枠に入れる（公式画像などそのまま）"],["cut","自動で切り抜く"],["cutfill","切り抜く（服が欠けたとき用）"],["38","背景を白くする"]];
 /* ---- in-browser cutout (ISNet via onnxruntime-web, files in ./cutout) ---- */
 let _ortP=null,_sess=null,cutStatus=()=>{};
 async function loadCutout(){
@@ -749,7 +749,17 @@ async function isolateMain(src){
   return oc.toDataURL("image/jpeg",.92);
 }
 let cutWarned=false;
+async function edgeColor(src){
+  const im=await loadImg(src),w=Math.max(1,Math.min(im.width,200)),h=Math.max(1,Math.round(im.height*w/im.width)),c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d");g.drawImage(im,0,0,w,h);const p=g.getImageData(0,0,w,h).data,R=[],G=[],B=[];
+  const add=(x,y)=>{const k=(y*w+x)*4;if(p[k+3]<200)return;R.push(p[k]);G.push(p[k+1]);B.push(p[k+2])};
+  for(let x=0;x<w;x++)for(let y=0;y<2&&y<h;y++){add(x,y);add(x,h-1-y)}
+  for(let y=0;y<h;y++)for(let x=0;x<2&&x<w;x++){add(x,y);add(w-1-x,y)}
+  if(!R.length)return"#fff";const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
+  return"rgb("+med(R)+","+med(G)+","+med(B)+")";
+}
 async function processPhoto(raw,mode){
+  if(mode==="0"){return{photo:raw,cut:false,iw:0,ih:0,bg:await edgeColor(raw)}}
   if(isCut(mode)){
     try{return await serial(()=>cutoutPhoto(raw,mode==="cutfill"))}
     catch(e){if(!cutWarned){cutWarned=true;toast("自動で切り抜けなかったので、背景を白くしました。")}mode="38"}
@@ -775,13 +785,13 @@ function openItem(id,cat){
 $("fCat").onchange=updateFields;
 async function applyBg(){
   if(!pendingRaw)return;const my=++applyBg.n;$("prev").textContent="処理中…";cutStatus=m=>{$("prev").textContent=m.slice(0,10)+"…"};
-  const r=await processPhoto(pendingRaw,$("fBg").value);if(my!==applyBg.n)return;pendingPhoto=r.photo;pendingMeta={cut:r.cut,iw:r.iw,ih:r.ih};setPrev(pendingPhoto);
+  const r=await processPhoto(pendingRaw,$("fBg").value);if(my!==applyBg.n)return;pendingPhoto=r.photo;pendingMeta={cut:r.cut,iw:r.iw,ih:r.ih,bg:r.bg};setPrev(pendingPhoto);
 }
 applyBg.n=0;let pendingMeta=null;
 let pendingBig=null;
 $("itemCrop").onclick=()=>{
   if(!pendingBig)return;
-  BULK=[{big:pendingBig,raw:pendingRaw,mode:"cut",pending:false,temp:true,photo:pendingRaw,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:"",sub:UMB[0],pc:false,rain:false}];
+  BULK=[{big:pendingBig,raw:pendingRaw,mode:"0",pending:false,temp:true,photo:pendingRaw,cut:false,iw:0,ih:0,name:$("fName").value,brand:$("fBrand").value,cat:$("fCat").value||curTab,warm:"",sub:UMB[0],pc:false,rain:false}];
   $("dlgItem").close();renderBulk();$("dlgBulk").showModal();openCrop(0);
 };
 $("itemSplit").onclick=async()=>{
@@ -793,7 +803,7 @@ $("itemSplit").onclick=async()=>{
   $("itemSplit").disabled=false;
 };
 $("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
-const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、そのまま使います。"};
+const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、枠にそのまま入れます。ブランド公式サイトの画像など、背景が無地の写真におすすめ。速いです。"};
 function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
 $("fBg").onchange=()=>{showBgHint();applyBg()};
 setTimeout(showBgHint,0);
@@ -802,7 +812,7 @@ $("itemSave").onclick=async()=>{
   const name=$("fName").value.trim();if(!name){toast("名前を入れてね");return}
   const cat=$("fCat").value,old=editing?byId(editing):null;
   const it={id:old?old.id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat,brand:$("fBrand").value.trim(),photo:pendingPhoto||(old?old.photo:"")};
-  if(pendingPhoto&&pendingMeta){if(pendingMeta.cut){it.cut=true;it.iw=pendingMeta.iw;it.ih=pendingMeta.ih}}else if(old&&old.cut){it.cut=true;it.iw=old.iw;it.ih=old.ih}
+  if(pendingPhoto&&pendingMeta){if(pendingMeta.cut){it.cut=true;it.iw=pendingMeta.iw;it.ih=pendingMeta.ih}else if(pendingMeta.bg)it.bg=pendingMeta.bg}else if(old&&old.cut){it.cut=true;it.iw=old.iw;it.ih=old.ih}else if(old&&old.bg){it.bg=old.bg}
   if(!$("rowColor").hidden&&$("fColor").value)it.color=$("fColor").value;
   if(!$("rowWarm").hidden&&$("fWarm").value)it.warm=+$("fWarm").value;
   if(cat==="umbrella")it.sub=$("fSub").value;
@@ -949,7 +959,7 @@ let BULK=[];
 $("bulkbtn").onclick=()=>$("bulkfile").click();
 $("bulkfile").onchange=async e=>{
   const fs=[...e.target.files];if(!fs.length)return;toast("写真を読み込み中…");if(!$("dlgBulk").open)BULK=[];
-  for(const f of fs){try{const big=await readPhoto(f,1400),raw=await shrink(big,560);BULK.push({big,raw,mode:"cut",pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:curTab,warm:"",sub:UMB[0],pc:false,rain:false})}catch(err){}}
+  for(const f of fs){try{const big=await readPhoto(f,1400),raw=await shrink(big,560);BULK.push({big,raw,mode:"0",pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:curTab,warm:"",sub:UMB[0],pc:false,rain:false})}catch(err){}}
   e.target.value="";if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
   renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
 };
@@ -998,7 +1008,7 @@ async function doSave(){
   const n=BULK.length;if(!n)return;
   BULK.forEach((b,k)=>{
     const it={id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+k,name:b.name.trim()||CATS[b.cat]+"（名前なし）",cat:b.cat,brand:b.brand.trim(),photo:b.photo};
-    if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}
+    if(b.cut){it.cut=true;it.iw=b.iw;it.ih=b.ih}else if(b.bg)it.bg=b.bg
     if(["top","onepiece"].includes(b.cat)&&b.warm)it.warm=+b.warm;
     if(b.cat==="umbrella")it.sub=b.sub;
     if(b.cat==="bag"&&b.pc)it.pcOK=true;
