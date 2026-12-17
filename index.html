@@ -234,7 +234,7 @@ footer{color:var(--mute);font-size:12px;text-align:center;line-height:1.8}
   <div class="f"><span>写真</span>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0">
       <div class="prev" id="prev">写真なし</div>
-      <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*"><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。</div></div>
+      <div style="min-width:0;flex:1 1 150px"><input type="file" id="photo" accept="image/*" multiple><div class="note" style="margin-top:6px">服が大きく写った写真がおすすめです。<b>写真を複数選ぶと</b>、まとめて登録の画面に進みます。</div></div>
     </div>
   </div>
   <div class="f" id="rowSplit" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="itemCrop" type="button">範囲を選んで切り抜く</button><button class="btn small" id="itemSplit" type="button">複数写ってる写真を自動で分ける</button></div><div class="bghint" id="splitMsg"></div></div>
@@ -802,7 +802,7 @@ $("itemSplit").onclick=async()=>{
   }catch(err){$("splitMsg").textContent="うまく分けられませんでした。「範囲を選んで切り抜く」を使ってね。"}
   $("itemSplit").disabled=false;
 };
-$("photo").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
+$("photo").onchange=async e=>{const all=[...e.target.files],f=all[0];if(!f)return;if(all.length>1){curTab=$("fCat").value||curTab;e.target.value="";$("dlgItem").close();await addBulkFiles(all);return}try{pendingBig=await readPhoto(f,1400);$("rowSplit").hidden=false;$("splitMsg").textContent="";pendingRaw=await readPhoto(f);await applyBg()}catch(err){toast("この写真は読み込めませんでした。JPEGかPNGで試してね。")}};
 const BGHINT={cutfill:"服の一部が透明に欠けてしまったときに選びます。欠けた部分を、服の色を見て埋めます。",cut:"服だけを切り取って、背景を消します。数秒〜数十秒かかります。",38:"写真の背景を白っぽくします。切り抜きより速いです。",0:"写真を加工せず、枠にそのまま入れます。ブランド公式サイトの画像など、背景が無地の写真におすすめ。速いです。"};
 function showBgHint(){$("bgHint").textContent=BGHINT[$("fBg").value]||""}
 $("fBg").onchange=()=>{showBgHint();applyBg()};
@@ -957,12 +957,13 @@ async function procAll(){
 }
 let BULK=[];
 $("bulkbtn").onclick=()=>$("bulkfile").click();
-$("bulkfile").onchange=async e=>{
-  const fs=[...e.target.files];if(!fs.length)return;toast("写真を読み込み中…");if(!$("dlgBulk").open)BULK=[];
+$("bulkfile").onchange=async e=>{const fs=[...e.target.files];e.target.value="";await addBulkFiles(fs)};
+async function addBulkFiles(fs){
+  if(!fs.length)return;toast("写真を読み込み中…");if(!$("dlgBulk").open)BULK=[];
   for(const f of fs){try{const big=await readPhoto(f,1400),raw=await shrink(big,560);BULK.push({big,raw,mode:"0",pending:true,photo:raw,cut:false,iw:0,ih:0,name:"",brand:"",cat:curTab,warm:"",sub:UMB[0],pc:false,rain:false})}catch(err){}}
-  e.target.value="";if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
+  if(!BULK.length){toast("読み込める写真がありませんでした。JPEGかPNGで試してね。");return}
   renderBulk();if(!$("dlgBulk").open)$("dlgBulk").showModal();procAll();
-};
+}
 function renderBulk(){
   const box=$("bulkRows");box.innerHTML="";
   BULK.forEach((b,idx)=>{
