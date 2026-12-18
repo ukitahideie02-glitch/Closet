@@ -341,7 +341,7 @@ footer{letter-spacing:.1em}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：30
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：31
   </footer>
 </div>
 
@@ -560,8 +560,10 @@ const lbl=x=>x.name+(x.brand?"（"+x.brand+"）":"");
 const layersOf=t=>{if(!t)return[];const L=t.layers?t.layers.slice():[];(t.innerIds||(t.innerId?[t.innerId]:[])).forEach(id=>{if(!L.some(l=>l.id===id))L.push({id,pos:"under"})});return L.filter(l=>byId(l.id))};
 const innersOf=t=>layersOf(t).filter(l=>l.pos!=="over").map(l=>l.id);
 const oversOf=t=>layersOf(t).filter(l=>l.pos==="over").map(l=>l.id);
-function toggle(id){Object.assign(outfit,applyTo(outfit,id));render()}
-function toggleInner(id){const t=byId(outfit.top);if(!t)return;if(innersOf(t).includes(id))outfit.inner=outfit.inner===id?null:id;else if(oversOf(t).includes(id))outfit.over=outfit.over===id?null:id;else return;render()}
+let LOCK=false;
+const locked=()=>{if(LOCK){toast("今日のコーデは決定済みです。変えるには「解除する」を押してね");return true}return false};
+function toggle(id){if(locked())return;Object.assign(outfit,applyTo(outfit,id));render()}
+function toggleInner(id){if(locked())return;const t=byId(outfit.top);if(!t)return;if(innersOf(t).includes(id))outfit.inner=outfit.inner===id?null:id;else if(oversOf(t).includes(id))outfit.over=outfit.over===id?null:id;else return;render()}
 const sel=o=>ORDER.flatMap(k=>k==="top"?[o.inner,o.top,o.over]:[o[k]]).filter(Boolean);
 
 /* ---------- rules ---------- */
@@ -588,11 +590,20 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOS
 const dayDiff=d=>Math.round((Date.parse(today())-Date.parse(d))/864e5);
 const recent=id=>WORN.some(w=>{const n=dayDiff(w.d);return n>=0&&n<=5&&w.ids.includes(id)});
 function wearToday(){
-  const m=$("wornmsg"),td=today(),ids=[outfit.top,outfit.inner,outfit.over].filter(Boolean),had=WORN.find(w=>w.d===td);
-  if(had&&JSON.stringify(had.ids)===JSON.stringify(ids)){WORN=WORN.filter(w=>w!==had);saveMisc();m.textContent="記録を取り消しました";render();return}
+  const m=$("wornmsg"),td=today();
+  if(LOCK){
+    LOCK=false;WORN=WORN.filter(w=>w.d!==td);ls.set("cp-today",null);saveMisc();
+    m.textContent="解除しました。もう一度コーデを選べます";render();return}
+  const ids=[outfit.top,outfit.inner,outfit.over].filter(Boolean);
   if(!ids.length){m.textContent="先にトップスを選んでね";return}
-  WORN=WORN.filter(w=>w.d!==td);WORN.push({d:td,ids});saveMisc();
-  m.textContent="記録しました。このトップスは5日間おまかせに出ません（もう一度押すと取り消し）";render();
+  WORN=WORN.filter(w=>w.d!==td);WORN.push({d:td,ids});
+  LOCK=true;ls.set("cp-today",{d:td,o:{...outfit}});saveMisc();
+  m.textContent="今日のコーデに決めました。サイトを閉じても変わりません。このトップスは5日間おまかせに出ません";render();
+}
+function restoreToday(){
+  const t=ls.get("cp-today",null);if(!t||t.d!==today()||!t.o)return;
+  let ok=false;for(const k in outfit){const v=t.o[k];outfit[k]=v&&byId(v)?v:null;if(outfit[k])ok=true}
+  LOCK=ok;if(!ok)ls.set("cp-today",null);
 }
 
 /* ---------- schedule ---------- */
@@ -639,7 +650,7 @@ function compose(){
   }
   return false;
 }
-function random(){if(!ITEMS.length){openItem(null);return}if(!compose()){toast("ルールに合う組み合わせが見つかりませんでした。ルールか登録を見直してね。")}}
+function random(){if(locked())return;if(!ITEMS.length){openItem(null);return}if(!compose()){toast("ルールに合う組み合わせが見つかりませんでした。ルールか登録を見直してね。")}}
 
 /* ---------- render ---------- */
 function renderStage(){
@@ -694,6 +705,8 @@ $("bulkeditbtn").onclick=()=>openBulkEdit(curTab);
 $("openManage").onclick=()=>{$("dlgManage").showModal();renderMg();renderBk()};
 $("mgClose").onclick=()=>$("dlgManage").close();
 function renderWorn(){
+  $("rand").disabled=LOCK;$("clear").disabled=LOCK;const wb=$("wear");wb.textContent=LOCK?"解除する":"今日これを着る";wb.classList.toggle("primary",LOCK);
+  if(LOCK&&!$("wornmsg").textContent)$("wornmsg").textContent="今日のコーデに決定済みです（解除するまで変わりません）";
   const w=$("worn");w.innerHTML="";const ids=sel(outfit);
   if(!ids.length)w.innerHTML='<span class="empty">まだ何も選んでいません。下のタブから選ぶか、「おまかせコーデ」を押してね。</span>';
   ids.forEach(id=>{const i=byId(id);if(!i)return;const c=document.createElement("span");c.className="chip";c.textContent=(id===outfit.inner?"（下）":id===outfit.over?"（上）":"")+i.name;
@@ -1401,7 +1414,7 @@ async function doSave(){
 }
 
 $("rand").onclick=random;
-$("clear").onclick=()=>{for(const k in outfit)outfit[k]=null;render()};
+$("clear").onclick=()=>{if(locked())return;for(const k in outfit)outfit[k]=null;render()};
 $("wear").onclick=wearToday;
 $("wxreload").onclick=loadWx;
 $("playbtn").onclick=()=>{playOn=!playOn;renderWx()};
@@ -1411,7 +1424,7 @@ $("playbtn").onclick=()=>{playOn=!playOn;renderWx()};
   const saved=await idb.get("items");if(Array.isArray(saved))ITEMS=saved;
   if(!idb.ok)toast("この環境では写真を保存できません。ブラウザの設定を確認してね。");
   if(ITEMS.length)$("how").open=false;else $("how").open=true;
-  render();loadWx();
+  restoreToday();render();loadWx();
 })();
 </script>
 </body>
