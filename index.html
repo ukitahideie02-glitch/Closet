@@ -138,6 +138,17 @@ input[type=file]{max-width:100%;font-size:13px}
 .prev img{width:100%;height:100%;object-fit:contain}
 .tt-list{display:grid;gap:4px;margin:0 0 8px;padding:0;list-style:none;font-size:13px}
 .tt-list li{display:flex;justify-content:space-between;align-items:center;background:#f4efe6;border-radius:8px;padding:4px 10px}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px}
+.calhead b{font-family:var(--f-disp);font-style:italic;font-size:20px;font-weight:400!important}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px}
+.calgrid .wh{color:var(--mute);font-size:11px;padding:2px 0}
+.calgrid button{aspect-ratio:1;border:1px solid transparent;background:transparent;border-radius:50%;font-size:13px;cursor:pointer;position:relative;padding:0}
+.calgrid button:hover{background:var(--accent-soft)}
+.calgrid button.today{border-color:#b9ab97}
+.calgrid button.sel{background:var(--accent);color:#fff}
+.calgrid button.has::after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#c9a24a}
+.calgrid button.sel.has::after{background:#fff}
+.calday{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .pchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
 .pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -300,7 +311,8 @@ footer{letter-spacing:.1em}
         <div class="cls" id="cls"></div>
         <div class="carry" id="carry"></div>
         <div class="stagebar" style="justify-content:flex-start">
-          <button class="btn small" id="openset" type="button">時間割・持ち物・場所の設定</button>
+          <button class="btn small" id="opencal" type="button">予定カレンダー</button>
+          <button class="btn small" id="openset" type="button">よく行く場所・持ち物</button>
         </div>
       </div>
     </section>
@@ -329,7 +341,7 @@ footer{letter-spacing:.1em}
     <ul class="checks" id="checks"></ul>
   </section>
   <footer>
-    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：29
+    写真と服のデータは外部に送信されません。天気の取得のために、設定した場所の緯度・経度だけを天気サービス（Open-Meteo）に送ります。<br>画面の版：30
   </footer>
 </div>
 
@@ -447,12 +459,29 @@ footer{letter-spacing:.1em}
   </div>
 </dialog>
 
+<!-- 予定カレンダー -->
+<dialog id="dlgCal">
+  <h3>予定カレンダー</h3>
+  <div class="note">決まっていない日の予定を、日にち指定で入れられます。入れた日は、持ち物やPCの判断に使います。</div>
+  <div class="calhead"><button class="btn small" id="calPrev" type="button" aria-label="前の月">‹</button><b id="calTitle"></b><button class="btn small" id="calNext" type="button" aria-label="次の月">›</button></div>
+  <div class="calgrid" id="calGrid"></div>
+  <div class="calday">
+    <div class="mgh" id="calDayTitle"></div>
+    <ul class="tt-list" id="calList"></ul>
+    <div class="f"><input type="text" id="evTitle" placeholder="予定（例：ゼミ発表、面接、飲み会）"></div>
+    <label class="f inline"><input type="checkbox" id="evPc"><span>この日はPCを持っていく</span></label>
+    <div class="f"><input type="text" id="evCarry" placeholder="持ち物（「、」区切り・なくてもOK）"></div>
+    <div class="row" style="justify-content:flex-start"><button class="btn small primary" id="evAdd" type="button">この日に追加</button></div>
+  </div>
+  <div class="row"><button class="btn primary" id="calClose" type="button">閉じる</button></div>
+</dialog>
+
 <!-- 設定 -->
 <dialog id="dlgSet">
   <h3>設定</h3>
-  <div class="f"><span>よく行く場所（いくつでも選べます）</span>
+  <div class="f"><span>よく行く場所（決まった曜日に行く場所だけ。不定期の予定は「予定カレンダー」へ）</span>
     <div id="places"></div>
-    <div class="pladd"><input type="text" id="plName" placeholder="自分で追加（例：ゼミ、実習先）"><select id="plKind"><option value="days">曜日で決まる</option><option value="school">時間割がある</option></select><button class="btn small" id="plAdd" type="button">追加</button></div>
+    <div class="pladd"><input type="text" id="plName" placeholder="自分で追加（例：ゼミ、実習先）"><button class="btn small" id="plAdd" type="button">追加</button></div>
   </div>
   <label class="f"><span>毎日の持ち物（1行に1つ）</span><textarea id="sDaily" rows="3"></textarea></label>
   <div class="sec f"><span>天気の場所</span>
@@ -488,12 +517,28 @@ const idb={db:null,ok:false,
 
 let ITEMS=[],RULES=ls.get("cp-rules",[]),TT=ls.get("cp-tt",[]),WORN=ls.get("cp-worn",[]);
 let SET=Object.assign({daily:"財布\nスマホの充電器",cls:"筆箱",pcOnClass:true},ls.get("cp-set",{}));
-const DEFP=[{id:"univ",name:"大学",kind:"school"},{id:"hs",name:"高校・学校",kind:"school"},{id:"work",name:"会社",kind:"days"},{id:"baito",name:"バイト",kind:"days"},{id:"lesson",name:"習い事",kind:"days"},{id:"home",name:"在宅",kind:"days"}];
+const DEFP=[{id:"school",name:"学校"},{id:"work",name:"会社"},{id:"baito",name:"バイト"},{id:"lesson",name:"習い事"},{id:"home",name:"在宅"}];
 function initPlaces(){
-  if(!Array.isArray(SET.places)){
-    SET.places=DEFP.map(d=>({...d,on:d.id==="univ",days:[1,2,3,4,5],pc:d.id==="univ"?!!SET.pcOnClass:false,carry:d.id==="univ"?(SET.cls||""):""}));
+  let mig=false;
+  if(!Array.isArray(SET.places)){SET.places=[{id:"univ",name:"大学",kind:"school",on:true,days:[1,2,3,4,5],pc:!!SET.pcOnClass,carry:SET.cls||""}];mig=true}
+  const old=SET.places;
+  if(old.some(p=>p.id==="univ"||p.id==="hs"||p.kind==="school")){
+    mig=true;
+    const ttDays=p=>[...new Set(TT.filter(c=>(c.p||"univ")===p.id).map(c=>+c.day))];
+    const dayOf=p=>{const t=ttDays(p);return t.length?t:(p.on?(p.days||[1,2,3,4,5]):[])};
+    const sch=old.filter(p=>p.id==="univ"||p.id==="hs");
+    const rest=old.filter(p=>!(p.id==="univ"||p.id==="hs"));
+    rest.forEach(p=>{if(p.kind==="school"){p.days=dayOf(p).length?dayOf(p):[1,2,3,4,5]}});
+    const days=[...new Set(sch.flatMap(dayOf))].sort();
+    const carry=[...new Set(sch.map(p=>(p.carry||"").trim()).filter(Boolean))].join("、");
+    SET.places=[{id:"school",name:"学校",on:sch.some(p=>p.on),days:days.length?days:[1,2,3,4,5],pcDays:sch.some(p=>p.pc)?(days.length?days:[1,2,3,4,5]):[],carry},...rest];
+    TT=[];
   }
-  DEFP.forEach(d=>{if(!SET.places.some(p=>p.id===d.id))SET.places.push({...d,on:false,days:[1,2,3,4,5],pc:false,carry:""})});
+  SET.places.forEach(p=>{if(!Array.isArray(p.pcDays))p.pcDays=p.pc?(p.days||[]).slice():[];delete p.pc;delete p.kind;if(!Array.isArray(p.days))p.days=[1,2,3,4,5]});
+  DEFP.forEach(d=>{if(!SET.places.some(p=>p.id===d.id))SET.places.push({...d,on:false,days:[1,2,3,4,5],pcDays:[],carry:""})});
+  if(!Array.isArray(SET.events))SET.events=[];
+  const lim=Date.now()-60*864e5;SET.events=SET.events.filter(e=>e&&e.date&&new Date(...e.date.split("-").map((x,i)=>i===1?+x-1:+x)).getTime()>lim);
+  if(mig)setTimeout(()=>saveMisc(),0);
 }
 initPlaces();
 let LOC=ls.get("cp-loc",{name:"東京",lat:35.68,lon:139.76});
@@ -551,10 +596,12 @@ function wearToday(){
 }
 
 /* ---------- schedule ---------- */
-const classesOf=p=>TT.filter(c=>+c.day===new Date().getDay()&&(c.p||"univ")===p.id).sort((a,b)=>a.period-b.period);
-const placeToday=p=>p.on&&(p.kind==="school"?classesOf(p).length>0:(p.days||[]).includes(new Date().getDay()));
+const dstr=d=>{d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const eventsOn=ds=>SET.events.filter(e=>e.date===ds);
+const placeToday=p=>p.on&&(p.days||[]).includes(new Date().getDay());
 const activePlaces=()=>SET.places.filter(placeToday);
-const needPC=()=>activePlaces().some(p=>p.pc);
+const pcReasons=()=>[...activePlaces().filter(p=>(p.pcDays||[]).includes(new Date().getDay())).map(p=>p.name),...eventsOn(dstr()).filter(e=>e.pc).map(e=>e.title)];
+const needPC=()=>pcReasons().length>0;
 
 /* ---------- compose ---------- */
 const pick=a=>a.length?a[Math.floor(Math.random()*a.length)]:null;
@@ -659,7 +706,7 @@ function renderChecks(){
   const bad=check(outfit);bad.forEach(v=>add("ng",v.msg));
   const rainy=WX&&WX.precipitation_probability_max[0]>=30;
   if(rainy)[["shoes","靴"],["bag","バッグ"],["bottom","ボトムス"],["onepiece","ワンピース"]].forEach(([k,n])=>{const i=byId(outfit[k]);if(i&&i.rainNG)add("memo","雨の予報です。"+n+"の「"+i.name+"」は雨に弱いかも。")});
-  const bg=byId(outfit.bag);if(bg&&needPC()&&!bg.pcOK)add("ng","今日は"+activePlaces().filter(p=>p.pc).map(p=>p.name).join("・")+"があるので、PCが入るバッグが安心です。");
+  const bg=byId(outfit.bag);if(bg&&needPC()&&!bg.pcOK)add("ng","今日は"+pcReasons().join("・")+"があるので、PCが入るバッグが安心です。");
   if(!bad.length&&sel(outfit).length)add("ok","いまの組み合わせに、ルール違反はありません");
   if(!sel(outfit).length)add("memo","アイテムを選ぶと、ここにルールのチェック結果が出ます。");
   {const n=ul.querySelectorAll("li.ng").length,w=$("ngwarn");w.hidden=!n;w.textContent=n?"注意：合わない組み合わせがあります。ページの下の「組み合わせチェック」を見てね。":""}
@@ -682,13 +729,15 @@ function renderWx(){
     hint.innerHTML="<span><b>アウターのおすすめ</b>："+outerOf(mx,mn)+"</span><span><b>傘のおすすめ</b>："+um+"</span><em class=\"hn\">アウターと傘は写真を登録せず、天気から文字でおすすめします</em>";
   }
   const wd=DAYS[new Date().getDay()],lines=[];
-  SET.places.filter(p=>p.on).forEach(p=>{
-    if(p.kind==="school"){if(TT.some(c=>(c.p||"univ")===p.id)){const cs=classesOf(p);lines.push("<b>今日（"+wd+"）の"+esc(p.name)+"</b><br>"+(cs.length?cs.map(c=>c.period+"限 "+esc(c.name)).join("<br>"):"授業なし"))}}
-    else if(placeToday(p))lines.push("<b>今日（"+wd+"）の予定</b>："+esc(p.name));
-  });
+  const tdE=eventsOn(dstr()),tmE=eventsOn(dstr(new Date(Date.now()+864e5)));
+  const tp=activePlaces();
+  if(tp.length)lines.push("<b>今日（"+wd+"）の予定</b>："+tp.map(p=>esc(p.name)).join("・"));
+  if(tdE.length)lines.push("<b>今日の予定（カレンダー）</b>："+tdE.map(e=>esc(e.title)).join("・"));
+  if(tmE.length)lines.push("<b>明日の予定</b>："+tmE.map(e=>esc(e.title)).join("・"));
   $("cls").innerHTML=lines.join("<br>");
   const need=SET.daily.split("\n").map(s=>s.trim()).filter(Boolean);
-  activePlaces().forEach(p=>(p.carry||"").split(/[、,]/).map(s=>s.trim()).filter(Boolean).forEach(x=>need.push(x+"（"+p.name+"の日）")));
+  const addC=(c,l)=>(c||"").split(/[、,]/).map(s=>s.trim()).filter(Boolean).forEach(x=>need.push(x+"（"+l+"）"));
+  tp.forEach(p=>addC(p.carry,p.name+"の日"));tdE.forEach(e=>addC(e.carry,e.title));
   if(needPC())need.push("PC");
   $("carry").innerHTML="<b>持ち物</b>"+(need.length?need.map(esc).join("、"):"—");
   $("playbtn").setAttribute("aria-pressed",String(playOn));
@@ -1046,29 +1095,18 @@ function renderPlaces(){
   const chips=document.createElement("div");chips.className="pchips";
   SET.places.forEach(p=>{const b=document.createElement("button");b.type="button";b.className="pchip"+(p.on?" on":"");b.textContent=p.name;b.setAttribute("aria-pressed",String(!!p.on));b.onclick=()=>{p.on=!p.on;saveMisc();renderPlaces();renderWx()};chips.appendChild(b)});
   box.appendChild(chips);
+  const dayChips=(p,key,only,onchg)=>{const dv=document.createElement("div");dv.className="pdays";
+    [1,2,3,4,5,6,0].filter(k=>!only||only.includes(k)).forEach(k=>{const b=document.createElement("button");b.type="button";const on=(p[key]||[]).includes(k);b.className="pchip"+(on?" on":"");b.textContent=DAYS[k];b.setAttribute("aria-pressed",String(on));b.onclick=()=>{const a=new Set(p[key]||[]);a.has(k)?a.delete(k):a.add(k);p[key]=[...a];onchg&&onchg();saveMisc();renderPlaces();renderWx()};dv.appendChild(b)});return dv};
   SET.places.filter(p=>p.on).forEach(p=>{
     const d=document.createElement("div");d.className="pp";
-    const h=document.createElement("h4");const t=document.createElement("span");t.textContent=p.name+(p.kind==="school"?"（時間割）":"");h.appendChild(t);
-    if(p.custom){const x=document.createElement("button");x.type="button";x.className="btn small danger";x.textContent="この場所を削除";x.onclick=()=>{SET.places=SET.places.filter(q=>q!==p);TT=TT.filter(c=>c.p!==p.id);saveMisc();renderPlaces();renderWx()};h.appendChild(x)}
+    const h=document.createElement("h4");const t=document.createElement("span");t.textContent=p.name;h.appendChild(t);
+    if(p.custom){const x=document.createElement("button");x.type="button";x.className="btn small danger";x.textContent="この場所を削除";x.onclick=()=>{SET.places=SET.places.filter(q=>q!==p);saveMisc();renderPlaces();renderWx()};h.appendChild(x)}
     d.appendChild(h);
-    if(p.kind==="school"){
-      const ul=document.createElement("ul");ul.className="tt-list";
-      const mine=TT.filter(c=>(c.p||"univ")===p.id).sort((a,b)=>((a.day+6)%7)-((b.day+6)%7)||a.period-b.period);
-      mine.forEach(c=>{const li=document.createElement("li");const sp=document.createElement("span");sp.textContent=DAYS[c.day]+" "+c.period+"限 "+c.name;
-        const bt=document.createElement("button");bt.type="button";bt.className="btn small danger";bt.textContent="削除";bt.onclick=()=>{TT=TT.filter(x=>x!==c);saveMisc();renderPlaces();renderWx()};li.appendChild(sp);li.appendChild(bt);ul.appendChild(li)});
-      if(!mine.length)ul.innerHTML='<li><span class="empty">授業はまだ登録されていません</span></li>';
-      d.appendChild(ul);
-      const f=document.createElement("div");f.className="ttadd";
-      f.innerHTML='<select class="ttd">'+[1,2,3,4,5,6,0].map(k=>`<option value="${k}">${DAYS[k]}</option>`).join("")+'</select><input type="number" class="ttp" min="1" max="9" placeholder="限" value="1"><input type="text" class="ttn" placeholder="授業名"><button class="btn small" type="button">追加</button>';
-      f.querySelector("button").onclick=()=>{const n=f.querySelector(".ttn").value.trim(),pe=+f.querySelector(".ttp").value;if(!n||!pe){toast("授業名と時限を入れてね");return}
-        TT.push({day:+f.querySelector(".ttd").value,period:pe,name:n,p:p.id});saveMisc();renderPlaces();renderWx()};
-      d.appendChild(f);
-    }else{
-      const dv=document.createElement("div");dv.className="pdays";
-      [1,2,3,4,5,6,0].forEach(k=>{const b=document.createElement("button");b.type="button";const on=(p.days||[]).includes(k);b.className="pchip"+(on?" on":"");b.textContent=DAYS[k];b.onclick=()=>{const a=new Set(p.days||[]);a.has(k)?a.delete(k):a.add(k);p.days=[...a];saveMisc();renderPlaces();renderWx()};dv.appendChild(b)});
-      const w=document.createElement("div");w.innerHTML='<div class="note" style="margin:0 0 4px">行く曜日</div>';w.appendChild(dv);d.appendChild(w);
-    }
-    const lc=document.createElement("label");lc.className="lc";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!p.pc;cb.onchange=()=>{p.pc=cb.checked;saveMisc()};const sp2=document.createElement("span");sp2.textContent="この日はPCを持っていく";lc.appendChild(cb);lc.appendChild(sp2);d.appendChild(lc);
+    const w=document.createElement("div");w.innerHTML='<div class="note" style="margin:0 0 4px">行く曜日</div>';
+    w.appendChild(dayChips(p,"days",null,()=>{p.pcDays=(p.pcDays||[]).filter(k=>(p.days||[]).includes(k))}));d.appendChild(w);
+    const w2=document.createElement("div");w2.innerHTML='<div class="note" style="margin:0 0 4px">PCを持っていく曜日</div>';
+    if((p.days||[]).length)w2.appendChild(dayChips(p,"pcDays",p.days));else{const n=document.createElement("div");n.className="note";n.textContent="先に行く曜日を選んでね";w2.appendChild(n)}
+    d.appendChild(w2);
     const cl=document.createElement("label");cl.className="f";cl.innerHTML="<span>この日の持ち物（「、」区切り）</span>";const ci=document.createElement("input");ci.type="text";ci.value=p.carry||"";ci.oninput=()=>{p.carry=ci.value};ci.onchange=()=>saveMisc();cl.appendChild(ci);d.appendChild(cl);
     box.appendChild(d);
   });
@@ -1078,7 +1116,35 @@ $("openset").onclick=()=>{
   renderPlaces();$("dlgSet").showModal();
 };
 $("plAdd").onclick=()=>{const n=$("plName").value.trim();if(!n){toast("場所の名前を入れてね");return}
-  SET.places.push({id:"c"+Date.now(),name:n,kind:$("plKind").value,on:true,days:[1,2,3,4,5],pc:false,carry:"",custom:true});$("plName").value="";saveMisc();renderPlaces();renderWx()};
+  SET.places.push({id:"c"+Date.now(),name:n,on:true,days:[1,2,3,4,5],pcDays:[],carry:"",custom:true});$("plName").value="";saveMisc();renderPlaces();renderWx()};
+/* ---------- calendar ---------- */
+let calM=new Date(),calSel=dstr();
+function renderCal(){
+  calM.setDate(1);
+  $("calTitle").textContent=calM.getFullYear()+"年"+(calM.getMonth()+1)+"月";
+  const g=$("calGrid");g.innerHTML="";
+  DAYS.forEach(w=>{const e=document.createElement("div");e.className="wh";e.textContent=w;g.appendChild(e)});
+  for(let i=0;i<calM.getDay();i++)g.appendChild(document.createElement("span"));
+  const n=new Date(calM.getFullYear(),calM.getMonth()+1,0).getDate(),td=dstr();
+  for(let k=1;k<=n;k++){const ds=dstr(new Date(calM.getFullYear(),calM.getMonth(),k));
+    const b=document.createElement("button");b.type="button";b.textContent=k;
+    b.className=(ds===td?"today ":"")+(ds===calSel?"sel ":"")+(eventsOn(ds).length?"has":"");
+    b.onclick=()=>{calSel=ds;renderCal()};g.appendChild(b)}
+  const sd=new Date(...calSel.split("-").map((x,i)=>i===1?+x-1:+x));
+  $("calDayTitle").textContent=(sd.getMonth()+1)+"月"+sd.getDate()+"日（"+DAYS[sd.getDay()]+"）の予定";
+  const ul=$("calList");ul.innerHTML="";
+  const ev=eventsOn(calSel);
+  ev.forEach(e=>{const li=document.createElement("li");const sp=document.createElement("span");sp.textContent=e.title+(e.pc?"　PC":"")+(e.carry?"　"+e.carry:"");
+    const bt=document.createElement("button");bt.type="button";bt.className="btn small danger";bt.textContent="削除";bt.onclick=()=>{SET.events=SET.events.filter(x=>x!==e);saveMisc();renderCal();renderWx()};li.appendChild(sp);li.appendChild(bt);ul.appendChild(li)});
+  if(!ev.length)ul.innerHTML='<li><span class="empty">この日の予定はありません</span></li>';
+}
+$("opencal").onclick=()=>{calM=new Date();calSel=dstr();renderCal();$("dlgCal").showModal()};
+$("calPrev").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
+$("calNext").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
+$("evAdd").onclick=()=>{const t=$("evTitle").value.trim();if(!t){toast("予定の名前を入れてね");return}
+  SET.events.push({id:"e"+Date.now(),date:calSel,title:t,pc:$("evPc").checked,carry:$("evCarry").value.trim()});
+  $("evTitle").value="";$("evPc").checked=false;$("evCarry").value="";saveMisc();renderCal();renderWx()};
+$("calClose").onclick=()=>{$("dlgCal").close();render()};
 $("setClose").onclick=()=>{SET.daily=$("sDaily").value;saveMisc();$("dlgSet").close();render()};
 $("cityGo").onclick=async()=>{
   const q=$("cityQ").value.trim();if(!q)return;$("cityRes").textContent="検索中…";
